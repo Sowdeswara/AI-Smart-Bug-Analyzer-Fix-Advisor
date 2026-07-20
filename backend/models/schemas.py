@@ -1,0 +1,100 @@
+"""
+schemas.py
+
+Pydantic v2 models describing the request and response shapes for every
+API endpoint in this phase of the project:
+
+- GET  /health
+- POST /submit-bug
+- POST /extract-document
+
+These models are the single source of truth for the JSON contract between
+the FastAPI backend and the React frontend.
+"""
+
+from typing import List, Optional
+
+from pydantic import BaseModel, Field
+
+
+# ---------------------------------------------------------------------------
+# Health check
+# ---------------------------------------------------------------------------
+
+class HealthResponse(BaseModel):
+    """Response returned by GET /health."""
+
+    status: str = Field(..., examples=["ok"])
+    app_name: str
+    version: str
+    environment: str
+
+
+# ---------------------------------------------------------------------------
+# Shared building blocks
+# ---------------------------------------------------------------------------
+
+class UploadedFileInfo(BaseModel):
+    """Metadata describing a single uploaded file."""
+
+    original_filename: str
+    saved_filename: str
+    file_type: str
+    size_bytes: int
+    extracted_text_preview: str = Field(
+        default="",
+        description="First N characters of extracted text for quick preview.",
+    )
+
+
+# ---------------------------------------------------------------------------
+# POST /submit-bug
+# ---------------------------------------------------------------------------
+
+class BugSubmissionResponse(BaseModel):
+    """
+    Final structured JSON response returned by POST /submit-bug.
+
+    Matches the exact contract required by the project specification.
+    """
+
+    status: str = Field(..., examples=["success"])
+    bug_title: str
+    bug_description: str
+    stack_trace: Optional[str] = ""
+    uploaded_files: List[UploadedFileInfo] = Field(default_factory=list)
+    combined_text: str
+    processed_text: str
+    message: str
+
+
+# ---------------------------------------------------------------------------
+# POST /extract-document
+# ---------------------------------------------------------------------------
+
+class DocumentExtractionResult(BaseModel):
+    """Result of extracting text from a single uploaded document."""
+
+    filename: str
+    file_type: str
+    status: str = Field(..., examples=["success", "failed"])
+    extracted_text: str = ""
+    error: Optional[str] = None
+
+
+class DocumentExtractionResponse(BaseModel):
+    """Response returned by POST /extract-document."""
+
+    status: str = Field(..., examples=["success"])
+    results: List[DocumentExtractionResult]
+
+
+# ---------------------------------------------------------------------------
+# Generic error response
+# ---------------------------------------------------------------------------
+
+class ErrorResponse(BaseModel):
+    """Standard structure used for error responses across the API."""
+
+    status: str = "error"
+    detail: str
