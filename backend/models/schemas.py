@@ -51,6 +51,39 @@ class UploadedFileInfo(BaseModel):
 # POST /submit-bug
 # ---------------------------------------------------------------------------
 
+class Analysis(BaseModel):
+    severity: str
+    category: str
+    root_cause: str
+    confidence: int
+    recommended_fix: List[str]
+
+
+class MatchingFactors(BaseModel):
+    exception_type: bool
+    stack_trace_similarity: int
+    keywords: int
+    component: str
+
+
+class HistoricalBug(BaseModel):
+    project: str
+    bug_id: str
+    summary: str
+    similarity: int
+    severity: str
+    status: str
+    resolution: str
+    component: str
+    matching_factors: MatchingFactors
+
+
+class RetrievalMetadata(BaseModel):
+    query_time_ms: int
+    retrieved_count: int
+    embedding_model: str
+
+
 class BugSubmissionResponse(BaseModel):
     """
     Final structured JSON response returned by POST /submit-bug.
@@ -66,6 +99,11 @@ class BugSubmissionResponse(BaseModel):
     combined_text: str
     processed_text: str
     message: str
+    
+    # New AI Analysis and RAG fields
+    analysis: Optional[Analysis] = None
+    historical_bugs: List[HistoricalBug] = Field(default_factory=list)
+    retrieval_metadata: Optional[RetrievalMetadata] = None
 
 
 # ---------------------------------------------------------------------------

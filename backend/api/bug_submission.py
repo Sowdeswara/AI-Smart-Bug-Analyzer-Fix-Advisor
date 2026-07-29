@@ -15,6 +15,7 @@ No AI analysis, agents, or vector storage happens here - this endpoint
 only prepares clean, structured data for future milestones.
 """
 
+import time
 from typing import List, Optional
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
@@ -35,6 +36,9 @@ from utils.file_utils import (
     validate_file_extension,
     validate_file_size,
 )
+from services.retrieval_service import retrieve_similar_bugs
+from services.matching_service import calculate_matching_factors
+from services.rule_analysis_service import generate_rule_based_analysis
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -129,6 +133,22 @@ async def submit_bug(
         len(combined_text),
         len(processed_text),
     )
+    
+    # --- RAG and Mock Analysis ---
+    retrieved_bugs, retrieval_meta = retrieve_similar_bugs(processed_text)
+    
+    t1 = time.perf_counter()
+    historical_bugs = []
+    for b in retrieved_bugs:
+        factors = calculate_matching_factors(combined_text, b)
+        b["matching_factors"] = factors
+        historical_bugs.append(b)
+    t2 = time.perf_counter()
+    logger.info("Matching service took %.3f seconds.", t2 - t1)
+        
+    analysis = generate_rule_based_analysis(combined_text, historical_bugs)
+    t3 = time.perf_counter()
+    logger.info("Rule analysis took %.3f seconds.", t3 - t2)
 
     return BugSubmissionResponse(
         status="success",
@@ -139,4 +159,7 @@ async def submit_bug(
         combined_text=combined_text,
         processed_text=processed_text,
         message="Bug submission processed successfully.",
+        analysis=analysis,
+        historical_bugs=historical_bugs,
+        retrieval_metadata=retrieval_meta
     )

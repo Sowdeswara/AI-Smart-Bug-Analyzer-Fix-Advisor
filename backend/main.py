@@ -24,6 +24,7 @@ from fastapi.responses import JSONResponse
 from api import bug_submission, document_extraction, health
 from config import settings
 from utils.logger import get_logger
+from services.retrieval_service import initialize_embedder
 
 logger = get_logger(__name__)
 
@@ -88,3 +89,4 @@ async def on_startup() -> None:
         settings.ENVIRONMENT,
         settings.UPLOAD_DIR,
     )
+    initialize_embedder()

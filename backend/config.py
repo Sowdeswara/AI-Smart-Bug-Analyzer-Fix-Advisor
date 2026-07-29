@@ -10,7 +10,7 @@ in different environments (local, CI, cloud) without code changes.
 """
 
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -44,6 +44,19 @@ class Settings(BaseSettings):
     # --- Logging ---
     LOG_LEVEL: str = "INFO"
 
+    # --- Data pipeline / RAG settings (Milestone 1) ---
+    DATA_DIR: Path = Path(__file__).resolve().parent / "data"
+    MOZILLA_DATASET_PATH: Optional[Path] = None
+    APACHE_DATASET_PATH: Optional[Path] = None
+    ECLIPSE_DATASET_PATH: Optional[Path] = None
+    GENERIC_DATASET_PATH: Optional[Path] = None
+    CHROMA_DIR: Path = Path(__file__).resolve().parent / "chroma_db"
+    CHROMA_COLLECTION_NAME: str = "historical_bugs"
+    EMBEDDING_MODEL: str = "all-MiniLM-L6-v2"
+    EMBEDDING_BATCH_SIZE: int = 500
+    CHUNK_SIZE: int = 500
+    CHUNK_OVERLAP: int = 50
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -59,5 +72,7 @@ class Settings(BaseSettings):
 # Singleton settings instance used across the application.
 settings = Settings()
 
-# Ensure the upload directory exists at startup.
+# Ensure required directories exist at startup.
 settings.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+settings.DATA_DIR.mkdir(parents=True, exist_ok=True)
+settings.CHROMA_DIR.mkdir(parents=True, exist_ok=True)

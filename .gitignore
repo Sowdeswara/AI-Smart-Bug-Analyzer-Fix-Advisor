@@ -6,8 +6,6 @@ __pycache__/
 venv/
 env/
 .env
-backend/uploads/*
-!backend/uploads/.gitkeep
 
 # --- Node / Frontend ---
 node_modules/
@@ -25,3 +23,15 @@ Thumbs.db
 # --- Logs ---
 *.log
 !frontend/**/*.log
+
+# --- Data pipeline (Milestone 1) ---
+backend/chroma_db/
+backend/uploads/*
+!backend/uploads/.gitkeep
+backend/data/*
+!backend/data/README.md
+!backend/data/download_datasets.py
+!backend/data/.gitkeep
+backend/data/kaggle/
+backend/data/*.csv
+backend/data/*.json
