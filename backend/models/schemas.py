@@ -84,6 +84,31 @@ class RetrievalMetadata(BaseModel):
     embedding_model: str
 
 
+class AgentExecution(BaseModel):
+    name: str
+    status: str
+    execution_time_ms: float = 0.0
+    execution_time_display: Optional[str] = None
+    inputs: str
+    decision_process: str
+    evidence_used: List[str]
+    warnings: List[str]
+    final_output: dict
+
+
+class ExecutionTimeline(BaseModel):
+    retrieval_ms: float = 0.0
+    triage_ms: float = 0.0
+    log_analysis_ms: float = 0.0
+    storage_ms: float = 0.0
+    total_ms: float = 0.0
+    retrieval_display: Optional[str] = None
+    triage_display: Optional[str] = None
+    log_analysis_display: Optional[str] = None
+    storage_display: Optional[str] = None
+    total_display: Optional[str] = None
+
+
 class BugSubmissionResponse(BaseModel):
     """
     Final structured JSON response returned by POST /submit-bug.
@@ -92,6 +117,7 @@ class BugSubmissionResponse(BaseModel):
     """
 
     status: str = Field(..., examples=["success"])
+    submission_id: str
     bug_title: str
     bug_description: str
     stack_trace: Optional[str] = ""
@@ -104,6 +130,8 @@ class BugSubmissionResponse(BaseModel):
     analysis: Optional[Analysis] = None
     historical_bugs: List[HistoricalBug] = Field(default_factory=list)
     retrieval_metadata: Optional[RetrievalMetadata] = None
+    agent_executions: List[AgentExecution] = Field(default_factory=list)
+    execution_timeline: Optional[ExecutionTimeline] = None
 
 
 # ---------------------------------------------------------------------------

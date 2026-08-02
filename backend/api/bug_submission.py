@@ -22,7 +22,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 
 from document_processors.base_parser import DocumentParsingError
 from document_processors.parser_factory import extract_text_from_file
-from models.schemas import BugSubmissionResponse, UploadedFileInfo
+from models.schemas import BugSubmissionResponse, UploadedFileInfo, AgentExecution, ExecutionTimeline
 from preprocessing.text_cleaner import (
     build_combined_text,
     build_processed_text,
@@ -36,9 +36,9 @@ from utils.file_utils import (
     validate_file_extension,
     validate_file_size,
 )
-from services.retrieval_service import retrieve_similar_bugs
-from services.matching_service import calculate_matching_factors
-from services.rule_analysis_service import generate_rule_based_analysis
+from orchestrator.agent_orchestrator import AgentOrchestrator
+from models.agent_outputs import SubmissionData
+from services.storage_service import save_analysis_result
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -47,6 +47,9 @@ router = APIRouter(tags=["Bug Submission"])
 
 # Length of the preview stored per uploaded file in the response.
 _PREVIEW_LENGTH = 300
+
+# Global orchestrator instance for this route
+orchestrator = AgentOrchestrator()
 
 
 @router.post("/submit-bug", response_model=BugSubmissionResponse)
@@ -118,48 +121,162 @@ async def submit_bug(
 
     # --- Preprocess and combine text ---
     cleaned_description = clean_text(description)
-    cleaned_stack_trace = clean_stack_trace(stack_trace)
+    cleaned_form_stack_trace = clean_stack_trace(stack_trace)
+    cleaned_doc_texts = [clean_stack_trace(dt) for dt in document_texts if dt and dt.strip()]
+
+    # Combine stack trace from form and uploaded documents (e.g. PDF/log/txt files)
+    if cleaned_form_stack_trace and cleaned_doc_texts:
+        effective_stack_trace = f"{cleaned_form_stack_trace}\n\n" + "\n\n".join(cleaned_doc_texts)
+    elif cleaned_doc_texts:
+        effective_stack_trace = "\n\n".join(cleaned_doc_texts)
+    else:
+        effective_stack_trace = cleaned_form_stack_trace
 
     combined_text = build_combined_text(
         bug_description=description,
-        stack_trace=stack_trace,
+        stack_trace=effective_stack_trace,
         document_texts=document_texts,
     )
     processed_text = build_processed_text(combined_text)
 
     logger.info(
-        "Processed bug submission '%s': combined_text=%d chars, processed_text=%d chars",
+        "Processed bug submission '%s': combined_text=%d chars, processed_text=%d chars, effective_stack_trace=%d chars",
         title,
         len(combined_text),
         len(processed_text),
+        len(effective_stack_trace),
     )
     
-    # --- RAG and Mock Analysis ---
-    retrieved_bugs, retrieval_meta = retrieve_similar_bugs(processed_text)
-    
+    # --- RAG and Agent Analysis ---
+    submission_data = SubmissionData(
+        title=title.strip(),
+        description=cleaned_description,
+        stack_trace=effective_stack_trace,
+        uploaded_files=[u.model_dump() for u in uploaded_file_infos],
+        combined_text=combined_text,
+        processed_text=processed_text,
+    )
+
     t1 = time.perf_counter()
-    historical_bugs = []
-    for b in retrieved_bugs:
-        factors = calculate_matching_factors(combined_text, b)
-        b["matching_factors"] = factors
-        historical_bugs.append(b)
+    context = orchestrator.analyze(submission_data)
     t2 = time.perf_counter()
-    logger.info("Matching service took %.3f seconds.", t2 - t1)
-        
-    analysis = generate_rule_based_analysis(combined_text, historical_bugs)
+    logger.info("Agent orchestrator took %.3f seconds.", t2 - t1)
+
+    # Map back to old Analysis schema to preserve frontend compatibility
+    analysis_dict = {
+        "severity": context.triage.severity if context.triage else "Medium",
+        "category": context.triage.affected_component if context.triage else "Unknown",
+        "root_cause": (
+            f"Exception: {context.log_analysis.exception_type} at {context.log_analysis.failure_point}"
+            if context.log_analysis and not context.log_analysis.exception_type.startswith("Not Available")
+            else (context.triage.reasoning if context.triage else "Insufficient data to determine root cause.")
+        ),
+        "confidence": int((context.triage.confidence * 100)) if context.triage else 0,
+        "recommended_fix": [
+            "Investigate the system logs.",
+            "Reproduce the issue locally."
+        ]
+    }
+
+    # Helper for timing formatting
+    def format_ms(val: float) -> str:
+        if val <= 0:
+            return "< 0.1 ms"
+        elif val < 0.01:
+            return "< 0.01 ms"
+        elif val < 1.0:
+            return f"{val:.2f} ms"
+        elif val < 1000:
+            return f"{val:.1f} ms"
+        else:
+            return f"{val / 1000.0:.2f} s"
+
+    # Extract agent executions for explainability
+    agent_executions = []
+    triage_ms = 0.0
+    triage_disp = "< 1 ms"
+    log_analysis_ms = 0.0
+    log_analysis_disp = "< 1 ms"
+
+    if context.triage:
+        triage_timing = next((a for a in context.agent_timings if a.agent_name == "triage"), None)
+        triage_ms = triage_timing.execution_time_ms if triage_timing else 0.0
+        triage_disp = triage_timing.execution_time_display if (triage_timing and triage_timing.execution_time_display) else format_ms(triage_ms)
+        agent_executions.append(AgentExecution(
+            name="Triage Agent",
+            status=context.triage.status,
+            execution_time_ms=triage_ms,
+            execution_time_display=triage_disp,
+            inputs="Title, Description, Stack Trace, Historical Bugs",
+            decision_process=context.triage.decision_process,
+            evidence_used=context.triage.evidence_used,
+            warnings=context.triage.warnings,
+            final_output=context.triage.model_dump()
+        ))
+
+    if context.log_analysis:
+        log_timing = next((a for a in context.agent_timings if a.agent_name == "log_analysis"), None)
+        log_analysis_ms = log_timing.execution_time_ms if log_timing else 0.0
+        log_analysis_disp = log_timing.execution_time_display if (log_timing and log_timing.execution_time_display) else format_ms(log_analysis_ms)
+        agent_executions.append(AgentExecution(
+            name="Log Analysis Agent",
+            status=context.log_analysis.status,
+            execution_time_ms=log_analysis_ms,
+            execution_time_display=log_analysis_disp,
+            inputs="Stack Trace",
+            decision_process=context.log_analysis.decision_process,
+            evidence_used=context.log_analysis.evidence_used,
+            warnings=context.log_analysis.warnings,
+            final_output=context.log_analysis.model_dump()
+        ))
+
     t3 = time.perf_counter()
-    logger.info("Rule analysis took %.3f seconds.", t3 - t2)
+    save_analysis_result(context)
+    t4 = time.perf_counter()
+    storage_ms = round((t4 - t3) * 1000, 2)
+    storage_disp = format_ms(storage_ms)
+
+    ret_meta = (
+        context.retrieval_metadata
+        if isinstance(context.retrieval_metadata, dict)
+        else (
+            context.retrieval_metadata.model_dump()
+            if hasattr(context.retrieval_metadata, "model_dump")
+            else {}
+        )
+    )
+    ret_timing = next((a for a in context.agent_timings if a.agent_name == "retrieval"), None)
+    retrieval_ms = ret_timing.execution_time_ms if ret_timing else float(ret_meta.get("query_time_ms", 0.0))
+    retrieval_disp = ret_timing.execution_time_display if (ret_timing and ret_timing.execution_time_display) else format_ms(retrieval_ms)
+    total_ms = round((t4 - t1) * 1000, 2)
+    total_disp = format_ms(total_ms)
+
+    execution_timeline = ExecutionTimeline(
+        retrieval_ms=retrieval_ms,
+        triage_ms=triage_ms,
+        log_analysis_ms=log_analysis_ms,
+        storage_ms=storage_ms,
+        total_ms=total_ms,
+        retrieval_display=retrieval_disp,
+        triage_display=triage_disp,
+        log_analysis_display=log_analysis_disp,
+        storage_display=storage_disp,
+        total_display=total_disp,
+    )
 
     return BugSubmissionResponse(
         status="success",
+        submission_id=submission_data.submission_id,
         bug_title=title.strip(),
         bug_description=cleaned_description,
-        stack_trace=cleaned_stack_trace,
+        stack_trace=effective_stack_trace,
         uploaded_files=uploaded_file_infos,
         combined_text=combined_text,
         processed_text=processed_text,
         message="Bug submission processed successfully.",
-        analysis=analysis,
-        historical_bugs=historical_bugs,
-        retrieval_metadata=retrieval_meta
+        analysis=analysis_dict,
+        historical_bugs=context.historical_bugs,
+        retrieval_metadata=context.retrieval_metadata,
+        agent_executions=agent_executions,
+        execution_timeline=execution_timeline
     )

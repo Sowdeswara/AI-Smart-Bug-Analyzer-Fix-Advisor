@@ -38,7 +38,10 @@ class EmbeddingManager:
             # Importing here prevents the heavy torch dependency from slowing
             # down CLI startup unless we actually reach the embedding stage.
             from sentence_transformers import SentenceTransformer
-            self._model = SentenceTransformer(settings.EMBEDDING_MODEL)
+            try:
+                self._model = SentenceTransformer(settings.EMBEDDING_MODEL, local_files_only=True)
+            except Exception:
+                self._model = SentenceTransformer(settings.EMBEDDING_MODEL)
         return self._model
 
     def get_or_create_collection(self) -> Collection:

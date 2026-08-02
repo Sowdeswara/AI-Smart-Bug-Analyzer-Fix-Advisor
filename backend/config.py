@@ -26,7 +26,7 @@ class Settings(BaseSettings):
 
     # --- General app metadata ---
     APP_NAME: str = "AI Smart Bug Analyzer & Fix Advisor"
-    APP_VERSION: str = "0.1.0"
+    APP_VERSION: str = "0.2.0"
     ENVIRONMENT: str = "development"
 
     # --- CORS ---

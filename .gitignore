@@ -1,15 +1,22 @@
 # --- Python / Backend ---
 __pycache__/
 *.py[cod]
+*$py.class
 *.egg-info/
 .venv/
 venv/
 env/
 .env
+.pytest_cache/
+.coverage
+htmlcov/
 
 # --- Node / Frontend ---
 node_modules/
 frontend/build/
+frontend/dist/
+build/
+dist/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
@@ -22,16 +29,16 @@ Thumbs.db
 
 # --- Logs ---
 *.log
-!frontend/**/*.log
 
-# --- Data pipeline (Milestone 1) ---
+# --- Vector Database & Uploads ---
 backend/chroma_db/
 backend/uploads/*
 !backend/uploads/.gitkeep
-backend/data/*
-!backend/data/README.md
-!backend/data/download_datasets.py
-!backend/data/.gitkeep
+
+# --- Datasets ---
 backend/data/kaggle/
 backend/data/*.csv
 backend/data/*.json
+!backend/data/README.md
+!backend/data/download_datasets.py
+!backend/data/.gitkeep
