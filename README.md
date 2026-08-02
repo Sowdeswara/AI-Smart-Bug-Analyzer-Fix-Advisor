@@ -1,6 +1,6 @@
 # AI Smart Bug Analyzer & Fix Advisor
 
-[![CI](https://github.com/your-org/ai-bug-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/your-org/ai-bug-analyzer/actions/workflows/ci.yml)
+
 [![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-18.3-61DAFB.svg?logo=react&logoColor=black)](https://react.dev/)
