@@ -100,11 +100,12 @@ function cleanEvidenceText(text) {
 
 function getEvidenceBadgeClass(evidenceText) {
   const text = String(evidenceText).toLowerCase();
-  if (text.includes("language:") || text.includes("framework:")) return "evidence-chip-lang";
-  if (text.includes("exception:") || text.includes("detected exception")) return "evidence-chip-exception";
-  if (text.includes("stack frame") || text.includes("frames:")) return "evidence-chip-trace";
+  if (text.includes("language:") || text.includes("framework:") || text.includes("category:")) return "evidence-chip-lang";
+  if (text.includes("exception:") || text.includes("detected exception") || text.includes("indicator:")) return "evidence-chip-exception";
+  if (text.includes("stack frame") || text.includes("frames:") || text.includes("failure point:")) return "evidence-chip-trace";
   if (text.includes("crash") || text.includes("failure")) return "evidence-chip-failure";
-  if (text.includes("historical") || text.includes("consensus")) return "evidence-chip-historical";
+  if (text.includes("historical") || text.includes("consensus") || text.includes("historical match:")) return "evidence-chip-historical";
+  if (text.includes("duplicate") || text.includes("candidate") || text.includes("primary match")) return "evidence-chip-duplicate";
   return "evidence-chip-default";
 }
 
@@ -162,26 +163,285 @@ function CodePathViewer({ codePath = [] }) {
 }
 
 /**
- * Numbered Decision Steps
+ * Numbered Decision Steps with Collapsible View
  */
-function DecisionProcessViewer({ text }) {
+function DecisionProcessViewer({ text, agentName }) {
+  const [isOpen, setIsOpen] = useState(false);
   if (!text) return <p style={{ color: "#64748b", margin: 0 }}>No decision trace recorded.</p>;
 
-  const lines = text.split("\n").filter((line) => line.trim().length > 0);
+  const lines = text.split(/\\n|\n/).filter((line) => line.trim().length > 0);
 
   return (
-    <div className="decision-steps-container">
-      {lines.map((line, idx) => {
-        const cleaned = line.replace(/^\d+\.\s*/, "");
-        return (
-          <div key={idx} className="decision-step-row">
-            <span className="decision-step-num">{idx + 1}</span>
-            <span className="decision-step-text">{cleaned}</span>
+    <>
+      <button 
+        type="button" 
+        className="btn btn-secondary bug-details-btn"
+        onClick={() => setIsOpen(true)}
+      >
+        View Decision Process →
+      </button>
+
+      {isOpen && (
+        <div className="modal-overlay" onClick={() => setIsOpen(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className="modal-title">{agentName ? `${agentName} Decision Process` : "Decision Process"}</h3>
+              <button type="button" className="modal-close-btn" onClick={() => setIsOpen(false)}>
+                &times;
+              </button>
+            </div>
+            <div className="modal-body">
+              <div className="decision-steps-container">
+                {lines.map((line, idx) => {
+                  const cleaned = line.replace(/^\d+\.\s*/, "");
+                  return (
+                    <div key={idx} className="decision-step-row">
+                      <span className="decision-step-num">{idx + 1}</span>
+                      <span className="decision-step-text">{cleaned}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
-        );
+        </div>
+      )}
+    </>
+  );
+}
+
+function formatInlineText(text) {
+  if (!text) return null;
+  const parts = text.split(/(\*\*.*?\*\*)/g);
+  return parts.map((part, j) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return <strong key={j}>{part.slice(2, -2)}</strong>;
+    }
+    return part;
+  });
+}
+
+/**
+ * Parses literal \n, markdown bold, and numbered lists into structured HTML blocks.
+ */
+function StructuredTextFormatter({ text }) {
+  if (!text || typeof text !== "string") return <span>{String(text)}</span>;
+
+  const normalized = text.replace(/\\n/g, '\n');
+  const lines = normalized.split('\n').map(l => l.trim()).filter(Boolean);
+  const blocks = [];
+
+  for (const line of lines) {
+    const temp = line.replace(/(^|[.:!?]\s+)(\d+\.\s)/g, "$1||||$2");
+    const segments = temp.split('||||').map(s => s.trim()).filter(Boolean);
+    
+    for (const seg of segments) {
+      const headingMatch = seg.match(/^(?:(\d+)\.\s*)?([\w\s]+):$/);
+      if (headingMatch && headingMatch[2].length < 40) {
+        blocks.push({ type: 'heading', number: headingMatch[1], text: headingMatch[2] });
+      } else if (/^\d+\.\s/.test(seg)) {
+        const match = seg.match(/^(\d+)\.\s*(.*)$/);
+        const number = match[1];
+        let content = match[2];
+        let title = null;
+        
+        const boldMatch = content.match(/^\*\*(.*?)\*\*(?::?\s*(.*))?$/);
+        if (boldMatch) {
+            title = boldMatch[1];
+            content = boldMatch[2] || "";
+        }
+        
+        blocks.push({ type: 'step', number, title, content });
+      } else {
+        blocks.push({ type: 'paragraph', text: seg });
+      }
+    }
+  }
+
+  return (
+    <div className="structured-text">
+      {blocks.map((block, i) => {
+        if (block.type === 'heading') {
+          return (
+            <div key={i} className="structured-section">
+              <div className="structured-section-title">
+                {block.number ? `${block.number}. ` : ''}{block.text}
+              </div>
+            </div>
+          );
+        } else if (block.type === 'step') {
+          return (
+            <div key={i} className="structured-step">
+              <span className="structured-step-number">{block.number}.</span>
+              <div className="structured-step-content">
+                {block.title && <div className="structured-step-title">{block.title}</div>}
+                {block.content && <div>{formatInlineText(block.content)}</div>}
+              </div>
+            </div>
+          );
+        } else {
+          return (
+            <p key={i} className="structured-paragraph">
+              {formatInlineText(block.text)}
+            </p>
+          );
+        }
       })}
     </div>
   );
+}
+
+/**
+ * Structured Output Value Component with Collapsible Arrays & Objects
+ */
+function StructuredOutputValue({ outputKey, value }) {
+  const [expanded, setExpanded] = useState(false);
+
+  // Special rendering for duplicate candidates list
+  if (outputKey === "duplicate_candidates" && Array.isArray(value)) {
+    if (value.length === 0) return <span className="output-val">No candidates found</span>;
+    const displayCandidates = expanded ? value : value.slice(0, 2);
+    const hasMore = value.length > 2;
+
+    return (
+      <div className="duplicate-candidate-list">
+        {displayCandidates.map((cand, i) => (
+          <div key={i} className="candidate-mini-card">
+            <div className="candidate-mini-header">
+              <span className="candidate-id-badge">{cand.project} / {cand.bug_id}</span>
+              <span className="candidate-sim-pill">{cand.similarity}% Match</span>
+            </div>
+            {cand.summary && <p className="candidate-mini-summary" title={cand.summary}>{cand.summary}</p>}
+            {cand.matching_reasons && cand.matching_reasons.length > 0 && (
+              <div className="candidate-reasons-wrap">
+                {cand.matching_reasons.map((r, idx) => (
+                  <span key={idx} className="candidate-reason-pill">{r}</span>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+        {hasMore && (
+          <button
+            type="button"
+            className="output-toggle-btn"
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? "Show Less" : `+${value.length - 2} More Candidates`}
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  // Special rendering for matching factors object
+  if (outputKey === "matching_factors" && typeof value === "object" && value !== null) {
+    return (
+      <div className="factors-pill-grid">
+        <div className="factor-pill-item">
+          <span style={{ color: "#64748b" }}>Vector Sim:</span>
+          <strong>{value.vector_similarity ?? 0}%</strong>
+        </div>
+        <div className="factor-pill-item">
+          <span style={{ color: "#64748b" }}>Composite:</span>
+          <strong style={{ color: "#2563eb" }}>{value.composite_score ?? 0}%</strong>
+        </div>
+        <div className="factor-pill-item">
+          <span style={{ color: "#64748b" }}>Exception Match:</span>
+          <strong style={{ color: value.exception_match ? "#16a34a" : "#64748b" }}>
+            {value.exception_match ? "Yes" : "No"}
+          </strong>
+        </div>
+        <div className="factor-pill-item">
+          <span style={{ color: "#64748b" }}>Component Match:</span>
+          <strong style={{ color: value.component_match ? "#16a34a" : "#64748b" }}>
+            {value.component_match ? "Yes" : "No"}
+          </strong>
+        </div>
+        <div className="factor-pill-item">
+          <span style={{ color: "#64748b" }}>Method Overlap:</span>
+          <strong style={{ color: value.failure_point_match ? "#16a34a" : "#64748b" }}>
+            {value.failure_point_match ? "Yes" : "No"}
+          </strong>
+        </div>
+        <div className="factor-pill-item">
+          <span style={{ color: "#64748b" }}>Keyword Overlap:</span>
+          <strong>{value.keyword_overlap ?? 0}%</strong>
+        </div>
+      </div>
+    );
+  }
+
+  if (Array.isArray(value)) {
+    if (value.length === 0) return <span className="output-val">None</span>;
+    const displayItems = expanded ? value : value.slice(0, 2);
+    const hasMore = value.length > 2;
+
+    return (
+      <div className="output-list-wrapper">
+        <ul className="output-val-list">
+          {displayItems.map((item, i) => (
+            <li key={i} className="output-val-list-item">{typeof item === "object" ? JSON.stringify(item) : String(item)}</li>
+          ))}
+        </ul>
+        {hasMore && (
+          <button
+            type="button"
+            className="output-toggle-btn"
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? "Show Less" : `+${value.length - 2} More`}
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  if (
+    outputKey === "proposed_fix" ||
+    outputKey === "remediation_strategy" ||
+    outputKey === "verification_plan" ||
+    outputKey === "potential_risks" ||
+    outputKey === "root_cause_hypothesis" ||
+    outputKey === "contributing_factors" ||
+    outputKey === "prerequisites" ||
+    outputKey === "supporting_historical_evidence" ||
+    outputKey === "reasoning"
+  ) {
+    return <StructuredTextFormatter text={value} />;
+  }
+
+  let displayVal;
+  if (outputKey === "priority") {
+    displayVal = formatPriority(value);
+  } else if (outputKey === "severity") {
+    displayVal = formatSeverity(value);
+  } else if (outputKey === "is_duplicate") {
+    return (
+      <span className={`severity-badge ${value ? "severity-high" : "severity-low"}`}>
+        {value ? "Confirmed Duplicate" : "Unique Defect"}
+      </span>
+    );
+  } else if (outputKey === "classification_verdict") {
+    const isDup = value === "Confirmed Duplicate";
+    const isPot = value === "Potential Duplicate";
+    const badgeClass = isDup ? "severity-critical" : isPot ? "severity-medium" : "severity-low";
+    return (
+      <span className={`severity-badge ${badgeClass}`}>
+        {value}
+      </span>
+    );
+  } else if ((outputKey === "confidence" || outputKey === "duplicate_confidence") && typeof value === "number") {
+    displayVal = value <= 1.0 ? `${Math.round(value * 100)}%` : `${value}%`;
+  } else if (outputKey === "similarity_score" && typeof value === "number") {
+    displayVal = `${value}%`;
+  } else if (outputKey === "primary_duplicate_id") {
+    displayVal = value || "None Detected";
+  } else {
+    displayVal = typeof value === "object" ? JSON.stringify(value) : String(value);
+  }
+
+  return <span className="output-val">{displayVal}</span>;
 }
 
 function SubmissionResult() {
@@ -229,7 +489,7 @@ function SubmissionResult() {
         <div>
           <h1 className="page-title" style={{ margin: 0 }}>Bug Analysis Dashboard</h1>
           <p className="pipeline-notice-sub">
-            Multi-Agent Execution Pipeline: Retrieval → Triage Agent → Log Analysis Agent → Storage
+            Multi-Agent Execution Pipeline: Retrieval → Triage Agent → Log Analysis Agent → Duplicate Detection Agent → Root Cause Agent → Storage
           </p>
         </div>
         <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
@@ -243,6 +503,27 @@ function SubmissionResult() {
           </button>
         </div>
       </div>
+
+      {/* Duplicate Alert Banner (if confirmed duplicate detected) */}
+      {(() => {
+        const dupAgent = agent_executions.find(a => a.name.toLowerCase().includes("duplicate"));
+        const dupOut = dupAgent?.final_output;
+        if (dupOut && dupOut.is_duplicate) {
+          return (
+            <div className="duplicate-alert-banner">
+              <div className="duplicate-alert-content">
+                <h3 className="duplicate-alert-title">
+                  <span>⚠️</span> Confirmed Duplicate Defect Detected
+                </h3>
+                <p className="duplicate-alert-desc">
+                  Matches historical defect <strong>{dupOut.primary_duplicate_id}</strong> with <strong>{dupOut.similarity_score}% similarity</strong>. {dupOut.verdict}
+                </p>
+              </div>
+            </div>
+          );
+        }
+        return null;
+      })()}
 
       {/* Execution Timeline */}
       {execution_timeline && (
@@ -276,6 +557,7 @@ function SubmissionResult() {
               <span className="timeline-step-time">
                 {formatTiming(execution_timeline.triage_ms, execution_timeline.triage_display)}
               </span>
+              <span className="timeline-mode-badge deterministic">Deterministic</span>
             </div>
             <span className="timeline-arrow">→</span>
 
@@ -285,18 +567,88 @@ function SubmissionResult() {
               <span className="timeline-step-time">
                 {formatTiming(execution_timeline.log_analysis_ms, execution_timeline.log_analysis_display)}
               </span>
+              <span className="timeline-mode-badge deterministic">Deterministic</span>
             </div>
             <span className="timeline-arrow">→</span>
 
-            <div className="timeline-step">
-              <div className="timeline-icon-node">5</div>
-              <span className="timeline-step-name">Analysis Context</span>
-              <span className="timeline-step-time">Unified</span>
-            </div>
-            <span className="timeline-arrow">→</span>
+            {agent_executions.some(a => a.name.toLowerCase().includes("duplicate")) && (
+              <>
+                <div className="timeline-step">
+                  <div className="timeline-icon-node">5</div>
+                  <span className="timeline-step-name">Duplicate Detection</span>
+                  <span className="timeline-step-time">
+                    {(() => {
+                      const dupAgent = agent_executions.find(a => a.name.toLowerCase().includes("duplicate"));
+                      return formatTiming(dupAgent?.execution_time_ms, dupAgent?.execution_time_display);
+                    })()}
+                  </span>
+                  <span className="timeline-mode-badge deterministic">Deterministic</span>
+                </div>
+                <span className="timeline-arrow">→</span>
+              </>
+            )}
+
+            {agent_executions.some(a => a.name.toLowerCase().includes("root cause")) && (
+              <>
+                <div className="timeline-step">
+                  <div className="timeline-icon-node">
+                    {agent_executions.some(a => a.name.toLowerCase().includes("duplicate")) ? "6" : "5"}
+                  </div>
+                  <span className="timeline-step-name">Root Cause Agent</span>
+                  <span className="timeline-step-time">
+                    {(() => {
+                      const rcAgent = agent_executions.find(a => a.name.toLowerCase().includes("root cause"));
+                      return formatTiming(rcAgent?.execution_time_ms, rcAgent?.execution_time_display);
+                    })()}
+                  </span>
+                  {(() => {
+                    const rcAgent = agent_executions.find(a => a.name.toLowerCase().includes("root cause"));
+                    const isDeterministic = rcAgent?.warnings?.some(w => w.toLowerCase().includes("deterministic"));
+                    return <span className={`timeline-mode-badge ${isDeterministic ? "deterministic" : "llm"}`}>{isDeterministic ? "Deterministic" : "LLM"}</span>;
+                  })()}
+                </div>
+                <span className="timeline-arrow">→</span>
+              </>
+            )}
+
+            {agent_executions.some(a => a.name.toLowerCase().includes("remediation")) && (
+              <>
+                <div className="timeline-step">
+                  <div className="timeline-icon-node">
+                    {(() => {
+                      let stepNum = 5;
+                      if (agent_executions.some(a => a.name.toLowerCase().includes("duplicate"))) stepNum++;
+                      if (agent_executions.some(a => a.name.toLowerCase().includes("root cause"))) stepNum++;
+                      return String(stepNum);
+                    })()}
+                  </div>
+                  <span className="timeline-step-name">Remediation Agent</span>
+                  <span className="timeline-step-time">
+                    {(() => {
+                      const remAgent = agent_executions.find(a => a.name.toLowerCase().includes("remediation"));
+                      return formatTiming(remAgent?.execution_time_ms, remAgent?.execution_time_display);
+                    })()}
+                  </span>
+                  {(() => {
+                    const remAgent = agent_executions.find(a => a.name.toLowerCase().includes("remediation"));
+                    const isDeterministic = remAgent?.warnings?.some(w => w.toLowerCase().includes("deterministic"));
+                    return <span className={`timeline-mode-badge ${isDeterministic ? "deterministic" : "llm"}`}>{isDeterministic ? "Deterministic" : "LLM"}</span>;
+                  })()}
+                </div>
+                <span className="timeline-arrow">→</span>
+              </>
+            )}
 
             <div className="timeline-step">
-              <div className="timeline-icon-node">6</div>
+              <div className="timeline-icon-node">
+                {(() => {
+                  let stepNum = 5;
+                  if (agent_executions.some(a => a.name.toLowerCase().includes("duplicate"))) stepNum++;
+                  if (agent_executions.some(a => a.name.toLowerCase().includes("root cause"))) stepNum++;
+                  if (agent_executions.some(a => a.name.toLowerCase().includes("remediation"))) stepNum++;
+                  return String(stepNum);
+                })()}
+              </div>
               <span className="timeline-step-name">Storage</span>
               <span className="timeline-step-time">
                 {formatTiming(execution_timeline.storage_ms, execution_timeline.storage_display)}
@@ -336,11 +688,9 @@ function SubmissionResult() {
           <div className="card">
             <h2 className="card-title">Recommended Investigation</h2>
             {recommended_fix.length > 0 ? (
-              <ol className="fixes-list">
-                {recommended_fix.map((fix, idx) => (
-                  <li key={idx}>{fix}</li>
-                ))}
-              </ol>
+              <div className="fixes-container">
+                <StructuredTextFormatter text={recommended_fix.join('\n\n')} />
+              </div>
             ) : (
               <p style={{ color: "#64748b", margin: 0 }}>No recommendations available.</p>
             )}
@@ -444,106 +794,92 @@ function SubmissionResult() {
 
             return (
               <div key={idx} className="agent-explain-card">
-                <div className="agent-header">
-                  <div>
+                <div className="agent-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
+                  <div className="agent-header-left">
                     <h3 className="agent-name">{agent.name}</h3>
                     <span className="agent-role-desc">
                       {agent.name.toLowerCase().includes("triage")
                         ? "Heuristic Classification & Severity Assessment"
+                        : agent.name.toLowerCase().includes("root cause")
+                        ? "Root Cause Hypothesis & Causal Synthesis Engine"
+                        : agent.name.toLowerCase().includes("duplicate")
+                        ? "Multi-Factor Semantic Similarity & Duplicate Detector"
                         : "Log Stack Trace Extraction & Call Path Resolver"}
                     </span>
                   </div>
-                  <div className="agent-meta">
-                    <span className={`status-badge ${agent.status === "Completed" ? "status-badge-success" : "status-badge-error"}`}>
-                      {agent.status}
-                    </span>
-                    <span className="agent-time-pill">
-                      Execution Time: {formatTiming(agent.execution_time_ms, agent.execution_time_display)}
-                    </span>
+                  <div className="agent-meta" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      <span className={`status-badge ${agent.status === "Completed" ? "status-badge-success" : "status-badge-error"}`}>
+                        {agent.status}
+                      </span>
+                      <span className="agent-time-pill">
+                        Execution Time: {formatTiming(agent.execution_time_ms, agent.execution_time_display)}
+                      </span>
+                    </div>
+                    <DecisionProcessViewer text={agent.decision_process} agentName={agent.name} />
                   </div>
                 </div>
 
-                <div className="agent-body-grid">
-                  {/* Left Column: Inputs & Decision Process */}
-                  <div className="agent-col">
-                    <div className="agent-section">
-                      <h4 className="agent-section-title">Inputs Received</h4>
-                      <div className="agent-inputs-pill-row">
-                        {agent.inputs.split(",").map((inp, i) => (
-                          <span key={i} className="input-tag">{inp.trim()}</span>
+                <div className="agent-body-grid" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div className="agent-section">
+                    <h4 className="agent-section-title">Inputs Received</h4>
+                    <div className="agent-inputs-pill-row">
+                      {agent.inputs.split(",").map((inp, i) => (
+                        <span key={i} className="input-tag">{inp.trim()}</span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="agent-section">
+                    <h4 className="agent-section-title">Evidence Used</h4>
+                    <div className="agent-evidence-tags">
+                      {agent.evidence_used && agent.evidence_used.length > 0 ? (
+                        agent.evidence_used.map((ev, i) => {
+                          const cleanedText = cleanEvidenceText(ev);
+                          return (
+                            <span key={i} className={`evidence-chip ${getEvidenceBadgeClass(cleanedText)}`}>
+                              {cleanedText}
+                            </span>
+                          );
+                        })
+                      ) : (
+                        <span style={{ fontSize: "0.85rem", color: "#94a3b8" }}>No evidence extracted.</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="agent-section">
+                    <h4 className="agent-section-title">Key Structured Outputs</h4>
+                    <div className="agent-output-grid">
+                      {Object.entries(finalOut)
+                        .filter(([k, v]) => !["decision_process", "evidence_used", "warnings", "status", "reasoning", "code_path"].includes(k) && v && v !== "Not Available" && (Array.isArray(v) ? v.length > 0 : true))
+                        .map(([k, v]) => (
+                          <div key={k} className="agent-output-item">
+                            <span className="output-key">{k.replace(/_/g, " ")}:</span>
+                            <StructuredOutputValue outputKey={k} value={v} />
+                          </div>
                         ))}
-                      </div>
-                    </div>
-
-                    <div className="agent-section">
-                      <h4 className="agent-section-title">Decision Process</h4>
-                      <div className="agent-process-box">
-                        <DecisionProcessViewer text={agent.decision_process} />
-                      </div>
                     </div>
                   </div>
 
-                  {/* Right Column: Evidence & Structured Outputs */}
-                  <div className="agent-col">
+                  {/* Render Vertical Code Path for Log Analysis Agent */}
+                  {codePath.length > 0 && (
                     <div className="agent-section">
-                      <h4 className="agent-section-title">Evidence Used</h4>
-                      <div className="agent-evidence-tags">
-                        {agent.evidence_used && agent.evidence_used.length > 0 ? (
-                          agent.evidence_used.map((ev, i) => {
-                            const cleanedText = cleanEvidenceText(ev);
-                            return (
-                              <span key={i} className={`evidence-chip ${getEvidenceBadgeClass(cleanedText)}`}>
-                                {cleanedText}
-                              </span>
-                            );
-                          })
-                        ) : (
-                          <span style={{ fontSize: "0.85rem", color: "#94a3b8" }}>No evidence extracted.</span>
-                        )}
-                      </div>
+                      <CodePathViewer codePath={codePath} />
                     </div>
+                  )}
 
-                    <div className="agent-section">
-                      <h4 className="agent-section-title">Key Structured Outputs</h4>
-                      <div className="agent-output-grid">
-                        {Object.entries(finalOut)
-                          .filter(([k, v]) => !["decision_process", "evidence_used", "warnings", "status", "reasoning", "code_path"].includes(k) && v && v !== "Not Available")
-                          .map(([k, v]) => {
-                            let displayVal = typeof v === "object" ? JSON.stringify(v) : String(v);
-                            if (k === "priority") {
-                              displayVal = formatPriority(v);
-                            } else if (k === "severity") {
-                              displayVal = formatSeverity(v);
-                            }
-                            return (
-                              <div key={k} className="agent-output-item">
-                                <span className="output-key">{k.replace(/_/g, " ")}:</span>
-                                <span className="output-val">{displayVal}</span>
-                              </div>
-                            );
-                          })}
-                      </div>
+                  {/* Warnings (if any) */}
+                  {agent.warnings && agent.warnings.length > 0 && (
+                    <div className="agent-warnings">
+                      <strong>Notice / Warnings:</strong>
+                      <ul style={{ margin: "4px 0 0 0", paddingLeft: "20px" }}>
+                        {agent.warnings.map((w, i) => (
+                          <li key={i}>{w}</li>
+                        ))}
+                      </ul>
                     </div>
-
-                    {/* Render Vertical Code Path for Log Analysis Agent */}
-                    {codePath.length > 0 && (
-                      <div className="agent-section">
-                        <CodePathViewer codePath={codePath} />
-                      </div>
-                    )}
-
-                    {/* Warnings (if any) */}
-                    {agent.warnings && agent.warnings.length > 0 && (
-                      <div className="agent-warnings">
-                        <strong>Notice / Warnings:</strong>
-                        <ul style={{ margin: "4px 0 0 0", paddingLeft: "20px" }}>
-                          {agent.warnings.map((w, i) => (
-                            <li key={i}>{w}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
+                  )}
                 </div>
               </div>
             );

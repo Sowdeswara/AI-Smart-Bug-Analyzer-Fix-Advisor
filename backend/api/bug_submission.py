@@ -163,19 +163,32 @@ async def submit_bug(
     logger.info("Agent orchestrator took %.3f seconds.", t2 - t1)
 
     # Map back to old Analysis schema to preserve frontend compatibility
+    root_cause_str = "Insufficient data to determine root cause."
+    if context.root_cause and context.root_cause.root_cause_hypothesis:
+        root_cause_str = context.root_cause.root_cause_hypothesis
+    elif context.log_analysis and not context.log_analysis.exception_type.startswith("Not Available"):
+        root_cause_str = f"Exception: {context.log_analysis.exception_type} at {context.log_analysis.failure_point}"
+    elif context.triage:
+        root_cause_str = context.triage.reasoning
+
+    recommended_fixes = [
+        "Investigate the system logs.",
+        "Reproduce the issue locally."
+    ]
+    if context.remediation and context.remediation.proposed_fix:
+        recommended_fixes = [
+            f"Strategy: {context.remediation.remediation_strategy}",
+            context.remediation.proposed_fix
+        ]
+        if context.remediation.verification_plan:
+            recommended_fixes.append(f"Verification: {context.remediation.verification_plan}")
+
     analysis_dict = {
         "severity": context.triage.severity if context.triage else "Medium",
         "category": context.triage.affected_component if context.triage else "Unknown",
-        "root_cause": (
-            f"Exception: {context.log_analysis.exception_type} at {context.log_analysis.failure_point}"
-            if context.log_analysis and not context.log_analysis.exception_type.startswith("Not Available")
-            else (context.triage.reasoning if context.triage else "Insufficient data to determine root cause.")
-        ),
-        "confidence": int((context.triage.confidence * 100)) if context.triage else 0,
-        "recommended_fix": [
-            "Investigate the system logs.",
-            "Reproduce the issue locally."
-        ]
+        "root_cause": root_cause_str,
+        "confidence": int((context.root_cause.confidence * 100)) if context.root_cause else (int((context.triage.confidence * 100)) if context.triage else 0),
+        "recommended_fix": recommended_fixes
     }
 
     # Helper for timing formatting
@@ -228,6 +241,54 @@ async def submit_bug(
             evidence_used=context.log_analysis.evidence_used,
             warnings=context.log_analysis.warnings,
             final_output=context.log_analysis.model_dump()
+        ))
+
+    if context.root_cause:
+        rc_timing = next((a for a in context.agent_timings if a.agent_name == "root_cause"), None)
+        rc_ms = rc_timing.execution_time_ms if rc_timing else 0.0
+        rc_disp = rc_timing.execution_time_display if (rc_timing and rc_timing.execution_time_display) else format_ms(rc_ms)
+        agent_executions.append(AgentExecution(
+            name="Root Cause Agent",
+            status=context.root_cause.status,
+            execution_time_ms=rc_ms,
+            execution_time_display=rc_disp,
+            inputs="Submission Data, Triage Output, Log Analysis Output, Historical Defect Knowledge",
+            decision_process=context.root_cause.decision_process,
+            evidence_used=context.root_cause.evidence_used,
+            warnings=context.root_cause.warnings,
+            final_output=context.root_cause.model_dump()
+        ))
+
+    if context.duplicate_detection:
+        dup_timing = next((a for a in context.agent_timings if a.agent_name == "duplicate_detection"), None)
+        dup_ms = dup_timing.execution_time_ms if dup_timing else 0.0
+        dup_disp = dup_timing.execution_time_display if (dup_timing and dup_timing.execution_time_display) else format_ms(dup_ms)
+        agent_executions.append(AgentExecution(
+            name="Duplicate Detection Agent",
+            status=context.duplicate_detection.status,
+            execution_time_ms=dup_ms,
+            execution_time_display=dup_disp,
+            inputs="Submission Data, Historical Defect Candidates, Triage Output, Log Analysis Output",
+            decision_process=context.duplicate_detection.decision_process,
+            evidence_used=context.duplicate_detection.evidence_used,
+            warnings=context.duplicate_detection.warnings,
+            final_output=context.duplicate_detection.model_dump()
+        ))
+
+    if context.remediation:
+        rem_timing = next((a for a in context.agent_timings if a.agent_name == "remediation"), None)
+        rem_ms = rem_timing.execution_time_ms if rem_timing else 0.0
+        rem_disp = rem_timing.execution_time_display if (rem_timing and rem_timing.execution_time_display) else format_ms(rem_ms)
+        agent_executions.append(AgentExecution(
+            name="Remediation Agent",
+            status=context.remediation.status,
+            execution_time_ms=rem_ms,
+            execution_time_display=rem_disp,
+            inputs="Submission Data, Triage, Log Analysis, Duplicate Detection, Root Cause, Historical Bugs",
+            decision_process=context.remediation.decision_process,
+            evidence_used=context.remediation.evidence_used,
+            warnings=context.remediation.warnings,
+            final_output=context.remediation.model_dump()
         ))
 
     t3 = time.perf_counter()

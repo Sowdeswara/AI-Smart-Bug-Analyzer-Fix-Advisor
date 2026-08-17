@@ -809,6 +809,12 @@ a:hover {
 }
 
 /* Decision Steps */
+.decision-steps-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .decision-steps-container {
   display: flex;
   flex-direction: column;
@@ -843,8 +849,27 @@ a:hover {
 .decision-step-text {
   flex: 1;
   min-width: 0;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+.process-toggle-btn {
+  align-self: flex-start;
+  background: none;
+  border: 1px solid #cbd5e1;
+  color: #2563eb;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 4px;
+  padding: 3px 8px;
+  cursor: pointer;
+  margin-top: 4px;
+  transition: all 0.15s ease;
+}
+
+.process-toggle-btn:hover {
+  background-color: #eff6ff;
+  border-color: #93c5fd;
 }
 
 .agent-process-box {
@@ -852,7 +877,7 @@ a:hover {
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   padding: 14px;
-  max-height: 240px;
+  max-height: 260px;
   overflow-y: auto;
   min-width: 0;
 }
@@ -874,7 +899,7 @@ a:hover {
   font-size: 0.8rem;
   font-weight: 600;
   border: 1px solid transparent;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 
@@ -908,10 +933,134 @@ a:hover {
   border-color: #bbf7d0;
 }
 
+.evidence-chip-duplicate {
+  background-color: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
 .evidence-chip-default {
   background-color: #f1f5f9;
   color: #334155;
   border-color: #e2e8f0;
+}
+
+/* Duplicate Candidates & Factor Badges */
+.duplicate-candidate-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.candidate-mini-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.candidate-mini-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.candidate-id-badge {
+  font-weight: 700;
+  font-size: 0.8rem;
+  color: #1e40af;
+}
+
+.candidate-sim-pill {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background-color: #eff6ff;
+  color: #2563eb;
+}
+
+.candidate-mini-summary {
+  font-size: 0.78rem;
+  color: #475569;
+  line-height: 1.3;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.candidate-reasons-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.candidate-reason-pill {
+  font-size: 0.7rem;
+  background-color: #f1f5f9;
+  color: #334155;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid #e2e8f0;
+}
+
+.factors-pill-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: 100%;
+  font-size: 0.78rem;
+}
+
+.factor-pill-item {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 4px 6px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.duplicate-alert-banner {
+  margin-bottom: 24px;
+  padding: 16px 20px;
+  background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+  border: 1px solid #fecdd3;
+  border-left: 5px solid #e11d48;
+  border-radius: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 2px 6px rgba(225, 29, 72, 0.08);
+}
+
+.duplicate-alert-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.duplicate-alert-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #9f1239;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.duplicate-alert-desc {
+  font-size: 0.88rem;
+  color: #881337;
+  margin: 0;
 }
 
 /* ==========================================================================
@@ -957,9 +1106,46 @@ a:hover {
   font-size: 0.85rem;
   font-weight: 600;
   color: #0f172a;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   word-break: break-word;
   font-family: "Consolas", monospace;
+}
+
+.output-list-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.output-val-list {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 0.82rem;
+  color: #1e293b;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.output-val-list-item {
+  margin-bottom: 2px;
+}
+
+.output-toggle-btn {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  color: #2563eb;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  margin-top: 2px;
+  text-decoration: underline;
+}
+
+.output-toggle-btn:hover {
+  color: #1d4ed8;
 }
 
 /* ==========================================================================
@@ -1211,3 +1397,110 @@ a:hover {
   font-weight: 700;
 }
 
+/* ==========================================================================
+   Factors Pill Grid (Matching Factors UI)
+   ========================================================================== */
+
+.factors-pill-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.factor-pill-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.85rem;
+  white-space: nowrap; /* Prevents "Y e s" wrapping */
+}
+
+.factor-pill-item strong {
+  color: #0f172a;
+}
+
+/* ==========================================================================
+   Structured Text Formatter (Remediation & Investigations)
+   ========================================================================== */
+
+.structured-text {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.structured-section {
+  margin-top: 8px;
+}
+
+.structured-section-title {
+  font-weight: 700;
+  color: #0f172a;
+  font-size: 1rem;
+  margin-top: 4px;
+}
+
+.structured-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-left: 12px;
+  margin-top: 4px;
+}
+
+.structured-step-number {
+  font-weight: 700;
+  color: #2563eb;
+  min-width: 20px;
+}
+
+.structured-step-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #334155;
+}
+
+.structured-step-title {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.structured-paragraph {
+  margin: 0;
+  color: #334155;
+  line-height: 1.6;
+}
+
+/* ==========================================================================
+   Timeline Badges
+   ========================================================================== */
+
+.timeline-mode-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-top: 4px;
+  text-transform: uppercase;
+  display: inline-block;
+}
+
+.timeline-mode-badge.deterministic {
+  background-color: #f1f5f9;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+}
+
+.timeline-mode-badge.llm {
+  background-color: #ede9fe;
+  color: #6d28d9;
+  border: 1px solid #ddd6fe;
+}

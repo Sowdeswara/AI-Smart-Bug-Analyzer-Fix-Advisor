@@ -1,39 +1,38 @@
 # Testing & Validation Guide
 
-This document details the testing and verification procedures for the **AI Smart Bug Analyzer** (Milestone 2).
+This document details the testing and verification procedures for the **AI Smart Bug Analyzer** (Milestone 3).
 
 ---
 
 ## 1. Automated Test Suites
 
-The backend includes comprehensive test suites covering unit logic, agent explainability, multi-input document ingestion, orchestration, and end-to-end API integration.
+The backend includes comprehensive test suites covering unit logic, agent explainability, multi-input document ingestion, orchestration, LLM/deterministic fallback boundaries, duplicate detection thresholds, and end-to-end API integration.
 
 To run all automated tests from the `backend/` directory:
 
 ```bash
 cd backend
 
-# 1. Test Agent Orchestrator (Pipeline flow, single retrieval, failure isolation)
-python tests/test_agent_orchestrator.py
-
-# 2. Test Triage Agent (Severity S1-S5, Priority P1-P5, heuristics, explainability)
-python tests/test_triage_agent.py
-
-# 3. Test Log Analysis Agent (Java SQL, Python, C++, failure isolation, code paths)
-python tests/test_log_analysis_agent.py
-
-# 4. Test Multi-Input Stack Trace Ingestion (PDF, LOG, Pasted Text, Merged flow)
-python tests/test_pdf_stack_trace_flow.py
-
-# 5. Test End-to-End API Submission Endpoint
-python tests/test_api_submit_bug.py
+# Run the complete test suite
+python -m pytest tests -v
 ```
+
+### Key Areas Tested:
+1. **Agent Orchestrator**: Pipeline flow, single RAG retrieval, and execution sequence.
+2. **Triage Agent**: Severity `S1-S5`, Priority `P1-P5`, heuristics, and explainability.
+3. **Log Analysis Agent**: Stack trace parsing (Java SQL, Python, C++), failure isolation, and code paths.
+4. **Duplicate Detection Agent**: Multi-factor scoring, bug_id deduplication, and classification thresholds (Unique vs Potential vs Confirmed).
+5. **Root Cause & Remediation Agents**: LLM reasoning modes, context immutability, and deterministic fallback execution when LLMs are unavailable or fail.
+6. **Multi-Input Flow**: Testing PDF, DOCX, TXT, LOG, pasted text, and merged document flow.
+7. **API Integration**: End-to-end `/submit-bug` validation.
 
 ---
 
 ## 2. Running the Application Locally
 
 ### A. Start the Backend API
+Ensure your `.env` contains your LLM configuration (e.g., `LLM_PROVIDER`, `GEMINI_API_KEY`). **Never commit your `.env` file.**
+
 ```bash
 cd backend
 python -m venv venv
@@ -48,6 +47,8 @@ python main.py
 The FastAPI backend will start at `http://127.0.0.1:8000`.
 
 ### B. Start the React Frontend
+
+For development mode:
 ```bash
 cd frontend
 npm install
@@ -55,63 +56,53 @@ npm start
 ```
 The dashboard will open at `http://localhost:3000`.
 
----
-
-## 3. Manual UI Verification Scenarios
-
-Navigate to `http://localhost:3000/submit` and test the following four scenarios:
-
-### Scenario 1: Direct Form Input (Java SQL Exception)
-- **Title**: `CommunicationsException in OrderService`
-- **Description**: `Database connection fails intermittently during checkout transaction.`
-- **Stack Trace**:
-  ```text
-  com.mysql.cj.jdbc.exceptions.CommunicationsException: Communications link failure
-      at com.mysql.cj.jdbc.exceptions.SQLError.createCommunicationsException(SQLError.java:174)
-      at com.mysql.cj.jdbc.MysqlIO.checkErrorPacket(MysqlIO.java:3953)
-      at com.mysql.cj.jdbc.MysqlIO.sendCommand(MysqlIO.java:2477)
-  ```
-- **Expected Result**:
-  - **Triage**: Severity `S2 – Critical`, Priority `P1 – Highest`, Category `Database`.
-  - **Log Analysis**: Language `Java`, Exception `SQLException (Communications link failure)`, Failure Point `SQLError.createCommunicationsException:174`.
-  - **Explainability**: 5-step decision trace and extracted evidence chips.
-
-### Scenario 2: PDF Document Upload Only
-- **Title**: `Crash on Startup`
-- **Description**: `Application crashes immediately on launch.`
-- **Stack Trace**: *(Leave empty)*
-- **Attachment**: Upload a `.pdf` containing a Java stack trace.
-- **Expected Result**:
-  - PDF is parsed seamlessly without form input.
-  - Log Analysis extracts Java stack frames and isolates the failure point.
-
-### Scenario 3: LOG / TXT Document Upload Only
-- **Title**: `TypeError in Payment Gateway`
-- **Description**: `Checkout fails during token validation.`
-- **Stack Trace**: *(Leave empty)*
-- **Attachment**: Upload a `.log` or `.txt` file containing a Python traceback.
-- **Expected Result**:
-  - Log Analysis identifies language `Python`, extracts `TypeError`, and locates the failed script and line number.
-
-### Scenario 4: Merged Inputs (Form Text + Attachment)
-- **Title**: `Multiple Service Failures`
-- **Description**: `Frontend timeout accompanied by backend crash dump.`
-- **Stack Trace**: Paste an `IllegalArgumentException` in the textbox.
-- **Attachment**: Upload a PDF containing a `NullPointerException`.
-- **Expected Result**:
-  - Both inputs are merged into `effective_stack_trace` without data loss.
-  - Downstream agents evaluate the combined context.
+For production build testing:
+```bash
+cd frontend
+npm run build
+serve -s build
+```
 
 ---
 
-## 4. UI Component Checklist
+## 3. Manual E2E Testing Scenarios
 
-On the **Submission Result Dashboard** (`/result`), verify:
+Navigate to the frontend application (`http://localhost:3000/submit`) and verify the following expected execution behaviors.
 
-- [x] **Page Title**: Clean header with no temporary badges or decorative emojis.
-- [x] **Submitted Bug Details**: Displays title, description, and attached files.
-- [x] **Agent Execution Timeline**: High-resolution execution times (`< 1 ms` or sub-millisecond precision) for Retrieval, Triage, Log Analysis, and Storage.
-- [x] **Triage Agent Explainability**: Official severity scale (`S1 – Blocker` to `S5 – Trivial / Low`), priority scale (`P1 – Highest` to `P5 – Lowest`), decision process, and evidence chips.
-- [x] **Log Analysis Agent Explainability**: Extracted language, exception type, error message, isolated failure point, vertical code path hierarchy, decision process, and evidence chips.
-- [x] **Historical Similar Bugs (RAG)**: Top 5 semantic matches from ChromaDB with similarity percentages.
-- [x] **Modal Dialog**: Clicking "View Details" on a historical bug card shows full metadata and matching factor breakdown.
+### Expected Agent Execution Sequence
+The pipeline must strictly execute in this order:
+1. Bug Submission (Ingest)
+2. Retrieval
+3. Triage Agent
+4. Log Analysis Agent
+5. Duplicate Detection Agent
+6. Root Cause Agent
+7. Remediation Agent
+8. Storage
+
+### Scenario 1: LLM Mode Execution (Golden Path)
+- **Pre-requisite**: Ensure `LLM_PROVIDER=gemini` and a valid `GEMINI_API_KEY` are configured in `.env`.
+- **Action**: Submit a bug with a clear stack trace (e.g., `NullPointerException` or `CommunicationsException`).
+- **Expected Result**:
+  - Root Cause and Remediation Agents complete successfully.
+  - The UI Execution Timeline badges for Root Cause and Remediation display **LLM**.
+  - The frontend displays robust, generative hypotheses, remediation strategies, and structured verification plans.
+
+### Scenario 2: Deterministic Fallback Execution
+- **Pre-requisite**: Temporarily rename or remove `GEMINI_API_KEY` in `.env` (or set `LLM_PROVIDER=auto` with no keys). Restart the backend.
+- **Action**: Submit the same bug.
+- **Expected Result**:
+  - The pipeline does not crash.
+  - Root Cause and Remediation Agents complete successfully.
+  - The UI Execution Timeline badges for Root Cause and Remediation display **Deterministic**.
+  - The output relies on rule-based category mapping and displays a warning: "Remediation generated by deterministic fallback engine."
+
+### Scenario 3: Duplicate Detection Classification
+- **Action**: Submit a generic bug report similar to data already present in ChromaDB (e.g., a standard NPE in an Authentication component).
+- **Expected Result**:
+  - Duplicate Detection remains **Deterministic** (no LLM badge).
+  - The classification strictly follows the thresholds:
+    - **Confirmed Duplicate** if Vector Similarity >= 88% OR (Composite Score >= 80% with a supporting factor).
+    - **Potential Duplicate** if Composite Score >= 60%.
+    - **Unique Defect** otherwise.
+  - Duplicate candidates in the UI Modal are successfully deduplicated by `bug_id`.

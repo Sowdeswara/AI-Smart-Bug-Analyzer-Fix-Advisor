@@ -53,9 +53,16 @@ class Settings(BaseSettings):
     CHROMA_DIR: Path = Path(__file__).resolve().parent / "chroma_db"
     CHROMA_COLLECTION_NAME: str = "historical_bugs"
     EMBEDDING_MODEL: str = "all-MiniLM-L6-v2"
-    EMBEDDING_BATCH_SIZE: int = 500
-    CHUNK_SIZE: int = 500
-    CHUNK_OVERLAP: int = 50
+    # --- LLM settings (Milestone 3) ---
+    LLM_PROVIDER: str = "auto"
+    GEMINI_API_KEY: Optional[str] = None
+    OPENAI_API_KEY: Optional[str] = None
+    XAI_API_KEY: Optional[str] = None
+    LLM_API_KEY: Optional[str] = None
+    LLM_MODEL: Optional[str] = None
+    XAI_MODEL: Optional[str] = None
+    LLM_TEMPERATURE: float = 0.2
+    LLM_MAX_TOKENS: int = 1000
 
     model_config = SettingsConfigDict(
         env_file=".env",

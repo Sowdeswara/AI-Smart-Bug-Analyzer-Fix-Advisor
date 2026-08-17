@@ -21,6 +21,9 @@ from typing import List, Optional
 from agents.base_agent import BaseAgent
 from agents.triage_agent import TriageAgent
 from agents.log_analysis_agent import LogAnalysisAgent
+from agents.root_cause_agent import RootCauseAgent
+from agents.duplicate_detection_agent import DuplicateDetectionAgent
+from agents.remediation_agent import RemediationAgent
 from models.agent_outputs import (
     AgentTiming,
     AnalysisMetadata,
@@ -48,8 +51,14 @@ class AgentOrchestrator:
         self,
         agents: Optional[List[BaseAgent]] = None,
     ) -> None:
-        # Default agent lineup for Milestone 2
-        self._agents = agents or [TriageAgent(), LogAnalysisAgent()]
+        # Default agent lineup for Milestone 4 (Triage -> Log Analysis -> Duplicate Detection -> Root Cause -> Remediation)
+        self._agents = agents or [
+            TriageAgent(),
+            LogAnalysisAgent(),
+            DuplicateDetectionAgent(),
+            RootCauseAgent(),
+            RemediationAgent(),
+        ]
         self._agent_map = {agent.name: agent for agent in self._agents}
         logger.info(
             "AgentOrchestrator initialized with agents: %s",

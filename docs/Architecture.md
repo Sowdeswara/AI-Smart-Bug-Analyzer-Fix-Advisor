@@ -1,6 +1,6 @@
 # System Architecture
 
-The **AI Smart Bug Analyzer** is an intelligent defect analysis platform designed with a modular, extensible multi-agent architecture powered by Retrieval-Augmented Generation (RAG).
+The **AI Smart Bug Analyzer** is an intelligent defect analysis platform designed with a modular, extensible multi-agent architecture powered by Retrieval-Augmented Generation (RAG) and Large Language Models (LLMs).
 
 ---
 
@@ -32,10 +32,18 @@ graph TD
     subgraph Multi-Agent Execution Engine
         Orchestrator --> RetrievalService
         RetrievalService --> Context[AnalysisContext]
+        
         Orchestrator --> Triage[Triage Agent]
         Orchestrator --> LogAnalysis[Log Analysis Agent]
+        Orchestrator --> DuplicateDetection[Duplicate Detection Agent]
         Triage --> Context
         LogAnalysis --> Context
+        DuplicateDetection --> Context
+        
+        Context --> RootCause[Root Cause Agent]
+        RootCause --> Context
+        Context --> Remediation[Remediation Agent]
+        Remediation --> Context
     end
 
     subgraph Storage & Persistence
@@ -59,77 +67,83 @@ graph TD
 - **Aggregation**: Extracted document texts are merged into an `effective_stack_trace` and `combined_text` to eliminate data loss.
 
 ### B. RAG & Vector Knowledge Base (`backend/data_pipeline/`, `backend/services/`)
-- **Data Ingestion**: Processes historical bug reports from open-source repositories (Mozilla, Eclipse, GCC, WineHQ, FreeDesktop).
+- **Data Ingestion**: Processes historical bug reports.
 - **Chunking**: Uses LangChain Recursive Text Splitters with semantic chunking and metadata preservation.
 - **Vector Storage**: ChromaDB collection storing normalized bug summaries, descriptions, components, and historical resolutions.
 - **Embedding Model**: `all-MiniLM-L6-v2` generating 384-dimensional dense semantic vectors.
-- **Single-Query Retrieval**: Orchestrator queries ChromaDB exactly once per submission and provides the top 5 matches into the `AnalysisContext`.
+- **Single-Query Retrieval**: Orchestrator queries ChromaDB exactly once per submission via `RetrievalService` and injects the top matches into the shared `AnalysisContext`. Subsequent agents consume these historical matches without performing additional DB queries.
 
 ### C. Agent Orchestration Engine (`backend/orchestrator/`)
-- **Single Flow Owner**: The `AgentOrchestrator` owns the sequential pipeline:
-  1. Executes RAG Retrieval (high-resolution stage timing recorded).
-  2. Populates `AnalysisContext`.
-  3. Executes `TriageAgent` with failure isolation.
-  4. Executes `LogAnalysisAgent` with failure isolation.
-  5. Passes enriched context to `StorageService`.
-  6. Constructs the unified, backward-compatible API response.
-- **Isolation**: Agents never call each other directly; all shared state is maintained strictly through `AnalysisContext`.
+- **Single Flow Owner**: The `AgentOrchestrator` strictly enforces the following sequential pipeline:
+  1. Bug Submission (Ingest)
+  2. Retrieval (RAG)
+  3. Triage Agent Execution
+  4. Log Analysis Agent Execution
+  5. Duplicate Detection Agent Execution
+  6. Root Cause Agent Execution
+  7. Remediation Agent Execution
+  8. Storage & Response Assembly
+- **Isolation**: Agents never call each other directly; all shared state is maintained strictly through the `AnalysisContext`.
 
 ### D. Multi-Agent System (`backend/agents/`)
-- **Base Agent (`BaseAgent`)**: Abstract interface enforcing deterministic execution, structured outputs, high-resolution execution timing, decision process tracing, and evidence collection.
-- **Triage Agent (`TriageAgent`)**:
-  - Evaluates technical impact (Severity: `S1 – Blocker` to `S5 – Trivial / Low`).
-  - Evaluates business urgency (Priority: `P1 – Highest` to `P5 – Lowest`).
-  - Classifies component area and calculates confidence based on historical consensus and heuristic keywords.
-  - Generates transparent step-by-step `decision_process` and `evidence_used` metrics.
-- **Log Analysis Agent (`LogAnalysisAgent`)**:
-  - Multi-language stack trace parsing (Java, Python, C++, generic logs).
-  - Specialized Java SQL/JDBC exception handling (`SQLException`, `SQLTimeoutException`, `Communications link failure`).
-  - Isolated failure point detection (`Class.method:line`) and vertical code path hierarchy reconstruction.
-  - Generates explainability logs and evidence chips.
+
+**Deterministic Agents:**
+- **Triage Agent**: Evaluates technical impact (Severity `S1-S5`), business urgency (Priority `P1-P5`), and component classification using heuristics and historical consensus.
+- **Log Analysis Agent**: Detects language (Java, Python, C++), isolates failure points (`Class.method:line`), and extracts the vertical code execution path.
+- **Duplicate Detection Agent**:
+  - Purely deterministic; NO LLM calls and NO extra RAG queries.
+  - Deduplicates historical candidates by stable `bug_id`.
+  - Calculates a composite multi-factor score distinct from normalized vector similarity.
+  - **Classification Rules**:
+    - No historical matches -> Unique Defect
+    - Vector similarity >= 88% -> Confirmed Duplicate
+    - Composite score >= 80% with supporting factor -> Confirmed Duplicate
+    - Composite score >= 60% -> Potential Duplicate
+    - Otherwise -> Unique Defect
+
+**LLM-Powered Agents:**
+- **Root Cause Agent**:
+  - LLM-first reasoning utilizing Gemini (or configured provider).
+  - Produces a root-cause hypothesis, category, confidence, indicators, contributing factors, and extracted evidence.
+  - Gracefully falls back to a deterministic causal engine if the LLM is unavailable or fails.
+- **Remediation Agent**:
+  - LLM-first reasoning to synthesize a remediation strategy, proposed fix instructions, verification plan, potential risks, and confidence.
+  - Gracefully falls back to a deterministic strategy mapping if the LLM is unavailable.
 
 ### E. Frontend Dashboard (`frontend/`)
-- **React SaaS Application**: Modern, dark-mode inspired enterprise dashboard with clean typography and responsive layouts.
-- **Execution Timeline**: Displays high-resolution sub-millisecond execution benchmarks for every pipeline stage.
-- **Agent Explainability Cards**: Detailed inspection views for Triage and Log Analysis decisions, input metadata, evidence chips, and warning indicators.
-- **Historical Matches**: Interactive cards with matching factor breakdown and detail modal dialogs.
+- **React Application**: Clean, responsive enterprise UI rendering structured findings.
+- **Agent Cards**: Displays Inputs, Evidence Used, and Key Structured Outputs (severity, priority, root cause, remediation fix, verification plan).
+- **Interactive Modals**: Clickable "View Decision Process →" for agent execution trails and "View Details & Matching Factors →" for historical bug candidates.
+- **Execution Timeline**: High-resolution execution benchmarks tracking all stages, equipped with execution mode badges (LLM vs Deterministic).
 
 ---
 
-## 3. Data Flow
+## 3. Execution Pipeline Data Flow
 
 ```
-1. User Submission (Form Text + Attachments)
-       │
-2. FastAPI Route Handler (/submit-bug)
-       │
-3. Document Processing (Extract text from PDF/DOCX/LOG/TXT)
-       │
-4. Input Aggregation (Build SubmissionData with effective_stack_trace)
-       │
-5. Agent Orchestrator Initialization
-       │
-6. Stage 1: RAG Retrieval (ChromaDB top-5 similarity search)
-       │
-7. AnalysisContext Assembly
-       │
-8. Stage 2: Triage Agent Execution (Severity S1-S5, Priority P1-P5)
-       │
-9. Stage 3: Log Analysis Agent Execution (Exception, Stack Frames, Failure Point)
-       │
-10. Stage 4: Storage Service Persistence
-       │
-11. Response Construction (Structured JSON with Explainability & Timeline)
-       │
-12. React Dashboard Render (Execution Timeline & Agent Cards)
+1. Bug Submission
+       ↓
+2. Retrieval (RAG via ChromaDB)
+       ↓
+3. Triage Agent (Deterministic)
+       ↓
+4. Log Analysis Agent (Deterministic)
+       ↓
+5. Duplicate Detection Agent (Deterministic)
+       ↓
+6. Root Cause Agent (LLM + Deterministic Fallback)
+       ↓
+7. Remediation Agent (LLM + Deterministic Fallback)
+       ↓
+8. Storage
+       ↓
+9. Structured Findings Dashboard
 ```
 
 ---
 
-## 4. Extensibility & Future Milestones
+## 4. LLM & Configuration Architecture
 
-The pipeline is designed for plug-and-play expansion in Milestone 3 without architectural modifications:
-- **Root Cause Agent**: Plugs into `AgentOrchestrator` after `LogAnalysisAgent` to synthesize deep diagnostic hypotheses.
-- **Duplicate Detection Agent**: Utilizes cosine similarity scores from `retrieval_service` to flag candidate duplicates.
-- **Remediation Agent**: Synthesizes verified bug fixes and code recommendations.
-- **LLM Service Provider**: Pluggable provider adapter (e.g., Google Gemini / OpenAI) to power advanced reasoning prompts using the existing `AnalysisContext`.
+- **Provider Agnostic**: LLM provider (e.g., Gemini, xAI) is selected via environment variables (e.g., `LLM_PROVIDER`, `LLM_MODEL`).
+- **Resilience**: The backend is architected to survive LLM rate-limits or misconfigurations. If an LLM call fails, the pipeline does not crash; instead, the agent issues a warning and invokes a deterministic fallback engine to ensure the user always receives actionable, structured data.
+- **Security**: API keys (e.g., `GEMINI_API_KEY`) are managed strictly through server-side environment variables and are never leaked to logs, client responses, or documented directly in repositories.

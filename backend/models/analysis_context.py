@@ -22,9 +22,12 @@ from pydantic import BaseModel, Field
 from models.agent_outputs import (
     AgentTiming,
     AnalysisMetadata,
+    DuplicateDetectionOutput,
     LogAnalysisOutput,
+    RootCauseOutput,
     SubmissionData,
     TriageOutput,
+    RemediationOutput,
 )
 
 
@@ -37,15 +40,13 @@ class AnalysisContext(BaseModel):
     returns the final enriched context.
     """
 
-    # --- Milestone 2 (populated) ---
+    # --- Populated Agents ---
     submission: SubmissionData
     triage: Optional[TriageOutput] = None
     log_analysis: Optional[LogAnalysisOutput] = None
-
-    # --- Milestone 3 & 4 (placeholders — do NOT remove) ---
-    root_cause: Optional[Any] = None
-    duplicate_detection: Optional[Any] = None
-    remediation: Optional[Any] = None
+    duplicate_detection: Optional[DuplicateDetectionOutput] = None
+    root_cause: Optional[RootCauseOutput] = None
+    remediation: Optional[RemediationOutput] = None
     resolution_status: Optional[str] = None
     kb_metadata: Optional[Any] = None
 

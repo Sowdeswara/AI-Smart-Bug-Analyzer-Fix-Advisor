@@ -32,9 +32,12 @@ class FailingAgent:
 
 def test_orchestrator_initialization():
     orchestrator = AgentOrchestrator()
-    assert len(orchestrator._agents) == 2
+    assert len(orchestrator._agents) == 5
     assert orchestrator._agents[0].name == "triage"
     assert orchestrator._agents[1].name == "log_analysis"
+    assert orchestrator._agents[2].name == "duplicate_detection"
+    assert orchestrator._agents[3].name == "root_cause"
+    assert orchestrator._agents[4].name == "remediation"
 
 def test_orchestrator_execution():
     orchestrator = AgentOrchestrator()
@@ -57,8 +60,21 @@ def test_orchestrator_execution():
     assert context.log_analysis is not None
     assert "NullPointerException" in context.log_analysis.exception_type
     assert context.log_analysis.status == "Completed"
+
+    assert context.root_cause is not None
+    assert context.root_cause.root_cause_hypothesis != ""
+    assert context.root_cause.status == "Completed"
+
+    assert context.duplicate_detection is not None
+    assert context.duplicate_detection.status == "Completed"
+    assert isinstance(context.duplicate_detection.is_duplicate, bool)
+    assert len(context.duplicate_detection.duplicate_candidates) <= 3
     
-    assert len(context.agent_timings) >= 2
+    assert context.remediation is not None
+    assert context.remediation.remediation_strategy != ""
+    assert context.remediation.status == "Completed"
+    
+    assert len(context.agent_timings) >= 5
     assert context.retrieval_metadata is not None
 
 def test_orchestrator_agent_failure():

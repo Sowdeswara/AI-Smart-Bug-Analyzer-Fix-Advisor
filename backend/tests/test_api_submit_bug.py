@@ -52,11 +52,14 @@ def test_submit_bug_endpoint():
     # 3. Agent Executions (Explainability)
     assert "agent_executions" in data, "Missing 'agent_executions'"
     agent_executions = data["agent_executions"]
-    assert len(agent_executions) >= 2, f"Expected at least 2 agent executions, got {len(agent_executions)}"
+    assert len(agent_executions) >= 5, f"Expected at least 5 agent executions, got {len(agent_executions)}"
     
     agent_names = [a["name"] for a in agent_executions]
     assert "Triage Agent" in agent_names, "Missing Triage Agent execution"
     assert "Log Analysis Agent" in agent_names, "Missing Log Analysis Agent execution"
+    assert "Root Cause Agent" in agent_names, "Missing Root Cause Agent execution"
+    assert "Duplicate Detection Agent" in agent_names, "Missing Duplicate Detection Agent execution"
+    assert "Remediation Agent" in agent_names, "Missing Remediation Agent execution"
 
     for agent in agent_executions:
         print(f"\n[Agent: {agent['name']}]")

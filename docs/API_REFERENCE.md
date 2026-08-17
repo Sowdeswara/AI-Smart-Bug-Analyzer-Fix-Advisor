@@ -6,7 +6,7 @@ The AI Bug Analyzer backend exposes RESTful API endpoints built on FastAPI.
 
 ## 1. `POST /submit-bug`
 
-Submit a bug report with optional document attachments (PDF, DOCX, TXT, LOG). Executes the multi-agent analysis pipeline and returns structured triage, log analysis, RAG matches, execution timeline, and explainability metadata.
+Submit a bug report with optional document attachments (PDF, DOCX, TXT, LOG). Executes the multi-agent analysis pipeline and returns structured triage, log analysis, duplicate detection, root cause, remediation, execution timeline, and explainability metadata.
 
 ### Request
 
@@ -41,101 +41,117 @@ Submit a bug report with optional document attachments (PDF, DOCX, TXT, LOG). Ex
   "processed_text": "...",
   "message": "Bug submission processed successfully.",
   "analysis": {
-    "severity": "S2 – Critical",
-    "priority": "P1 – Highest",
+    "severity": "S2 - Critical",
     "category": "Authentication",
-    "confidence": 75,
-    "reasoning": "Classified as S2 – Critical based on technical impact. Priority is P1 – Highest based on business urgency.",
-    "root_cause": "Rule-based analysis identified root cause from log patterns.",
+    "root_cause": "The NullPointerException occurs because the method validateUsername attempts to call String.equals() on a null object reference.",
+    "confidence": 85,
     "recommended_fix": [
       "Add defensive null-check validations before method invocation.",
       "Review input sanitization in the affected service component."
     ]
   },
-  "agent_executions": {
-    "triage": {
-      "agent_name": "Triage Agent",
-      "status": "completed",
+  "agent_executions": [
+    {
+      "name": "Triage Agent",
+      "status": "Completed",
       "execution_time_ms": 1.28,
-      "inputs_received": {
-        "title": "NullPointerException in UserService",
-        "description": "User login fails intermittently during authentication validation.",
-        "stack_trace": "...",
-        "historical_bugs_count": 5
-      },
-      "decision_process": [
-        "1. Evaluated technical impact indicators from submission (detected heuristic signal 'nullpointerexception').",
-        "2. Evaluated business urgency factors and impact scope.",
-        "3. Synthesized historical consensus from 5 RAG-retrieved bugs.",
-        "4. Assigned official severity S2 – Critical and priority P1 – Highest with confidence score 75%."
-      ],
-      "evidence_used": [
-        "Detected exception: NullPointerException (+30)",
-        "Historical consensus: top-3 severities=['minor', 'blocker', 'normal'], weighted avg=1.74 (+8)"
-      ],
+      "execution_time_display": "1.28 ms",
+      "inputs": "title, description",
+      "decision_process": "1. Evaluated technical impact...\n2. Assigned official severity S2.",
+      "evidence_used": ["Detected exception: NullPointerException (+30)"],
       "warnings": [],
-      "structured_output": {
-        "severity": "S2 – Critical",
-        "priority": "P1 – Highest",
-        "affected_component": "Authentication",
+      "final_output": {
+        "severity": "S2 - Critical",
+        "priority": "P1 - Highest",
         "confidence": 75,
-        "reasoning": "Classified as S2 – Critical based on technical impact."
+        "affected_component": "Authentication"
       }
     },
-    "log_analysis": {
-      "agent_name": "Log Analysis Agent",
-      "status": "completed",
+    {
+      "name": "Log Analysis Agent",
+      "status": "Completed",
       "execution_time_ms": 0.15,
-      "inputs_received": {
-        "stack_trace_length": 245
-      },
-      "decision_process": [
-        "1. Identified programming language: Java (detected via Java exception / stack frame patterns).",
-        "2. Extracted root exception: java.lang.NullPointerException with message: Cannot invoke String.equals(Object).",
-        "3. Parsed 3 stack frames from the trace.",
-        "4. Isolated top-level failure point: UserService.validateUsername:45 in package com.example.auth.",
-        "5. Extracted full vertical code execution path across all parsed stack frames."
-      ],
-      "evidence_used": [
-        "Language: Java",
-        "Exception: java.lang.NullPointerException",
-        "Error Message: Cannot invoke String.equals(Object)",
-        "Stack Frames: 3 extracted",
-        "Failure Point: UserService.validateUsername:45",
-        "Package: com.example.auth"
-      ],
+      "execution_time_display": "0.15 ms",
+      "inputs": "stack_trace_length: 245",
+      "decision_process": "1. Identified language: Java...\n2. Isolated failure point.",
+      "evidence_used": ["Language: Java", "Exception: NullPointerException"],
       "warnings": [],
-      "structured_output": {
+      "final_output": {
         "exception_type": "java.lang.NullPointerException",
-        "error_message": "Cannot invoke String.equals(Object)",
         "failure_point": "UserService.validateUsername:45",
-        "class_name": "UserService",
-        "method_name": "validateUsername",
-        "line_number": 45,
-        "file_name": "UserService.java",
-        "package": "com.example.auth",
-        "framework": "Java Standard Library",
-        "language": "Java",
         "code_path": [
-          "com.example.auth.UserService.validateUsername(UserService.java:45)",
-          "com.example.auth.UserService.login(UserService.java:20)"
+          "com.example.auth.UserService.validateUsername(UserService.java:45)"
         ]
       }
+    },
+    {
+      "name": "Duplicate Detection Agent",
+      "status": "Completed",
+      "execution_time_ms": 0.25,
+      "execution_time_display": "0.25 ms",
+      "inputs": "historical_bugs: 5",
+      "decision_process": "1. Extracted top candidates.\n2. Calculated multi-factor score.",
+      "evidence_used": ["Candidate: Eclipse-12345 (Score: 89)"],
+      "warnings": [],
+      "final_output": {
+        "classification_verdict": "Confirmed Duplicate",
+        "composite_score": 89,
+        "top_candidate": "Eclipse-12345"
+      }
+    },
+    {
+      "name": "Root Cause Agent",
+      "status": "Completed",
+      "execution_time_ms": 2500.0,
+      "execution_time_display": "2500.00 ms",
+      "inputs": "triage, log_analysis",
+      "decision_process": "1. Structured context for LLM.\n2. Inferred causal relationship.",
+      "evidence_used": ["LLM Inference"],
+      "warnings": [],
+      "final_output": {
+        "root_cause": "The NullPointerException occurs because the method validateUsername attempts to call String.equals() on a null object reference.",
+        "category": "Authentication",
+        "confidence": 85,
+        "indicators": ["NullPointerException", "validateUsername"],
+        "contributing_factors": ["Missing validation"]
+      }
+    },
+    {
+      "name": "Remediation Agent",
+      "status": "Completed",
+      "execution_time_ms": 2800.0,
+      "execution_time_display": "2800.00 ms",
+      "inputs": "root_cause_hypothesis",
+      "decision_process": "1. Evaluated root cause.\n2. Generated proposed fix.",
+      "evidence_used": ["LLM Generated Strategy"],
+      "warnings": [],
+      "final_output": {
+        "strategy": "Implement defensive programming.",
+        "proposed_fix": "Add a null check:\n```java\nif (username == null) return false;\n```",
+        "verification_plan": "Run unit tests covering null inputs.",
+        "confidence": 90,
+        "potential_risks": "None expected."
+      }
     }
-  },
+  ],
   "execution_timeline": {
     "retrieval_ms": 14.52,
     "triage_ms": 1.28,
     "log_analysis_ms": 0.15,
     "storage_ms": 0.03,
-    "total_ms": 15.98
+    "total_ms": 5315.98,
+    "retrieval_display": "14.52 ms",
+    "triage_display": "1.28 ms",
+    "log_analysis_display": "0.15 ms",
+    "storage_display": "0.03 ms",
+    "total_display": "5315.98 ms"
   },
   "historical_bugs": [
     {
       "project": "Eclipse",
       "bug_id": "eclipse-12345",
       "summary": "NullPointerException in user login authentication",
-      "similarity": 89.4,
+      "similarity": 89,
       "severity": "Major",
       "status": "RESOLVED",
       "resolution": "FIXED",
@@ -149,7 +165,7 @@ Submit a bug report with optional document attachments (PDF, DOCX, TXT, LOG). Ex
     }
   ],
   "retrieval_metadata": {
-    "query_time_ms": 14.52,
+    "query_time_ms": 14,
     "retrieved_count": 5,
     "embedding_model": "all-MiniLM-L6-v2"
   }
@@ -198,6 +214,6 @@ Health check endpoint to verify backend service availability and vector database
   "timestamp": "2026-08-02T18:00:00Z",
   "vector_store": "ChromaDB",
   "embedding_model": "all-MiniLM-L6-v2",
-  "active_agents": ["triage", "log_analysis"]
+  "active_agents": ["triage", "log_analysis", "duplicate_detection", "root_cause", "remediation"]
 }
 ```
