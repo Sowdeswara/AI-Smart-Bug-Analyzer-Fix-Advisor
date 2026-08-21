@@ -61,6 +61,11 @@ def test_submit_bug_endpoint():
     assert "Duplicate Detection Agent" in agent_names, "Missing Duplicate Detection Agent execution"
     assert "Remediation Agent" in agent_names, "Missing Remediation Agent execution"
 
+    # Regression test: verify chronological execution order in the response
+    dup_index = agent_names.index("Duplicate Detection Agent")
+    rc_index = agent_names.index("Root Cause Agent")
+    assert dup_index < rc_index, f"Regression: Duplicate Detection (index {dup_index}) must appear before Root Cause (index {rc_index}) in agent_executions"
+
     for agent in agent_executions:
         print(f"\n[Agent: {agent['name']}]")
         print(f"  Status: {agent['status']}")

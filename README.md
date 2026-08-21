@@ -1,6 +1,6 @@
 # AI Smart Bug Analyzer & Fix Advisor
 
-[![CI](https://github.com/your-org/ai-bug-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/your-org/ai-bug-analyzer/actions/workflows/ci.yml)
+[![CI](https://github.com/Sowdeswara/AI-Smart-Bug-Analyzer-Fix-Advisor/actions/workflows/ci.yml/badge.svg)](https://github.com/Sowdeswara/AI-Smart-Bug-Analyzer-Fix-Advisor/actions/workflows/ci.yml)
 [![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-18.3-61DAFB.svg?logo=react&logoColor=black)](https://react.dev/)
@@ -14,7 +14,7 @@ A multi-agent software defect triage, log analysis, and remediation platform pow
 
 - [Project Overview](#project-overview)
 - [Problem Statement](#problem-statement)
-- [Milestone 3 Features (Current)](#milestone-3-features-current)
+- [Milestone 4 Features (Current)](#milestone-4-features-current)
 - [System Architecture](#system-architecture)
 - [Multi-Agent Workflow](#multi-agent-workflow)
 - [Technology Stack](#technology-stack)
@@ -47,9 +47,9 @@ The **AI Smart Bug Analyzer** solves these problems by providing an automated, e
 
 ---
 
-## Milestone 3 Features (Current)
+## Milestone 4 Features (Current)
 
-The current release (Milestone 3 - COMPLETED) includes:
+The current release (Milestone 4 - COMPLETED) includes all previous features, plus the following new additions:
 
 - **Bug Submission Module**: Unified intake supporting bug title, description, pasted stack traces, and document attachments (`.pdf`, `.docx`, `.txt`, `.log`).
 - **Retrieval-Augmented Generation (RAG)**: Single-query semantic search querying a ChromaDB vector database of historical bug reports using `all-MiniLM-L6-v2`.
@@ -59,14 +59,18 @@ The current release (Milestone 3 - COMPLETED) includes:
 - **Duplicate Detection Agent (Deterministic)**: Multi-factor semantic similarity duplicate detection avoiding redundant LLM/RAG calls. It classifies issues into `Confirmed Duplicate`, `Potential Duplicate`, or `Unique Defect` with strict `bug_id` deduplication.
 - **Root Cause Agent (LLM-Powered)**: Synthesizes a deep root-cause hypothesis, category, and indicators using Gemini (or other LLMs), with a seamless deterministic fallback engine if the LLM is unavailable.
 - **Remediation Agent (LLM-Powered)**: Generates actionable patch strategies, proposed code fixes, and verification plans using generative LLMs, with deterministic mappings as a fallback.
-- **Execution Timeline**: High-resolution sub-millisecond stage benchmarking tracking `Deterministic` vs `LLM` execution modes.
+- **Execution Timeline**: High-resolution execution timing tracking `Deterministic` vs `LLM` execution modes.
 - **Enterprise React Dashboard**: Clean frontend displaying the timeline, multi-column agent explainability cards, structured key outputs, interactive decision process modals, and historical bug matching cards.
+- **Defect Pattern Analytics & SQLite Persistence**: Stores historical bug submissions and agent processing metrics, accessible via a new `GET /analytics` endpoint, and visualized on an Analytics dashboard.
+- **Knowledge Base Growth Mechanism**: Securely integrates newly resolved bugs into the vector DB. Requires explicit developer/human confirmation of a resolution using `resolved=true` and `resolution_text` via `POST /knowledge-base/resolve`. The AI does NOT infer whether a bug is resolved.
+- **Strict Quality Gated ChromaDB Upserts**: Ensures only valid, confirmed root-cause resolutions are ingested. Background ChromaDB ingestion uses deterministic `KB-{submission_id}` identifiers to ensure idempotent upserts.
+- **Comprehensive E2E/Regression Testing**: Extensively tests the complete RAG and agent orchestrator pipeline, duplicate detection boundaries, Analytics flow, LLM fallback modes, and Knowledge Base ingestion flow.
 
 ---
 
 ## System Architecture
 
-The backend utilizes an event-driven, pipeline-oriented architecture consisting of Document Parsing, RAG Retrieval, Deterministic Agents, LLM-powered Agents, and unified API Generation. 
+The backend utilizes a sequential, pipeline-oriented multi-agent architecture coordinated by AgentOrchestrator, consisting of Document Parsing, RAG Retrieval, Deterministic Agents, LLM-powered Agents, and unified API Generation. 
 
 For full details, see the [Architecture Documentation](docs/Architecture.md).
 
@@ -129,17 +133,25 @@ ai-bug-analyzer/
 │   │   ├── root_cause_agent.py        # LLM Root Cause hypothesis
 │   │   └── remediation_agent.py       # LLM Fix generation
 │   ├── api/                           # FastAPI route handlers
+│   │   ├── analytics.py               # Defect Pattern Analytics endpoints
+│   │   └── knowledge_base.py          # Knowledge Base Growth endpoints
 │   ├── data_pipeline/                 # ChromaDB preprocessors and chunkers
 │   ├── document_processors/           # PDF/DOCX/TXT/LOG parsing subsystem
 │   ├── models/                        # Pydantic schemas (AgentOutputs, AnalysisContext)
 │   ├── orchestrator/                  # AgentOrchestrator pipeline coordinator
-│   ├── services/                      # RAG retrieval, Storage, and LLM services
+│   ├── services/                      # Core backend services
+│   │   ├── knowledge_service.py       # Quality gate and ChromaDB ingestion logic
+│   │   ├── llm_service.py             # Resilient LLM routing (Gemini/xAI/OpenAI)
+│   │   └── storage_service.py         # SQLite persistence for analytics
 │   └── tests/                         # Automated test suite (pytest)
+│       └── e2e/                       # Comprehensive E2E and pipeline tests
 ├── frontend/
 │   ├── package.json                   # React dependencies and scripts
 │   ├── src/
 │   │   ├── App.css                    # Unified enterprise design system
-│   │   └── pages/                     # BugSubmission and SubmissionResult (Dashboard)
+│   │   └── pages/                     # React views
+│   │       ├── Analytics.js           # Analytics dashboard
+│   │       └── SubmissionResult.js    # Structured execution results
 ├── README.md                          # Project documentation
 └── TESTING.md                         # Testing & verification guide
 ```
@@ -154,8 +166,8 @@ ai-bug-analyzer/
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/your-org/ai-bug-analyzer.git
-cd ai-bug-analyzer
+git clone https://github.com/Sowdeswara/AI-Smart-Bug-Analyzer-Fix-Advisor.git
+cd AI-Smart-Bug-Analyzer-Fix-Advisor
 ```
 
 ### 2. Backend Setup
@@ -199,7 +211,7 @@ LLM_TEMPERATURE=0.2
 ### Start Backend API Server
 ```bash
 cd backend
-python main.py
+python -m uvicorn main:app --reload --port 8000
 ```
 - API live at: `http://127.0.0.1:8000`
 - Interactive Swagger Docs: `http://127.0.0.1:8000/docs`
@@ -220,7 +232,13 @@ Run the complete test suite from the `backend/` directory:
 ```bash
 cd backend
 python -m pytest tests -v
+python -m pytest tests/e2e -v
 ```
+
+Current validation metrics:
+- 73/73 backend tests passing
+- 18/18 E2E tests passing
+- Frontend `npm run build` successful
 
 For manual end-to-end verification and testing scenarios, see [`TESTING.md`](TESTING.md).
 
@@ -228,7 +246,9 @@ For manual end-to-end verification and testing scenarios, see [`TESTING.md`](TES
 
 ## API Reference
 
-The primary endpoint is `POST /submit-bug`, which accepts multipart form data (text and files) and returns a comprehensive structured JSON response containing the timeline, RAG metadata, and all agent outputs.
+- `POST /submit-bug`: Accepts multipart form data (text and files) and returns a comprehensive structured JSON response containing the timeline, RAG metadata, and all agent outputs.
+- `GET /analytics`: Retrieves defect pattern analytics and processing metrics populated by the SQLite persistence layer.
+- `POST /knowledge-base/resolve`: Out-of-band workflow that requires explicit human/developer confirmation (`resolved=true`, `resolution_text`) to append a fixed bug to the vector knowledge base.
 
 For detailed request/response payloads, see [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md).
 
@@ -248,5 +268,5 @@ The React frontend presents a unified dashboard consisting of:
 
 - **Milestone 1**: COMPLETED (Core ingestion, basic Triage & Log Analysis agents)
 - **Milestone 2**: COMPLETED (RAG Integration, ChromaDB, Context Sharing)
-- **Milestone 3**: **COMPLETED** (LLM Root Cause & Remediation, Deterministic Duplicate Detection, UI Dashboards)
-- **Milestone 4**: NOT STARTED (Defect Pattern Analytics, Knowledge Base Growth, Multi-dataset Testing)
+- **Milestone 3**: COMPLETED (LLM Root Cause & Remediation, Deterministic Duplicate Detection, UI Dashboards)
+- **Milestone 4**: **COMPLETED** (Defect Pattern Analytics, Knowledge Base Growth, Multi-dataset Testing)

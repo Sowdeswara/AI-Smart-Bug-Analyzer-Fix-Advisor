@@ -75,7 +75,7 @@ class HistoricalBug(BaseModel):
     status: str
     resolution: str
     component: str
-    matching_factors: MatchingFactors
+    matching_factors: Optional[MatchingFactors] = None
 
 
 class RetrievalMetadata(BaseModel):
@@ -164,3 +164,25 @@ class ErrorResponse(BaseModel):
 
     status: str = "error"
     detail: str
+
+
+# ---------------------------------------------------------------------------
+# POST /knowledge-base/resolve
+# ---------------------------------------------------------------------------
+
+class KnowledgeBaseResolveRequest(BaseModel):
+    """Request payload for confirming a bug resolution and triggering KB growth."""
+    
+    submission_id: str = Field(..., description="The unique ID of the analyzed bug submission.")
+    resolved: bool = Field(..., description="Explicit human confirmation that the bug is resolved.")
+    resolution_text: str = Field(..., description="The confirmed resolution or fix applied by the developer.")
+
+
+class KnowledgeBaseResolveResponse(BaseModel):
+    """Response returned when attempting to resolve a bug and grow the KB."""
+    
+    status: str = Field(..., description="'accepted' or 'rejected'")
+    submission_id: str
+    knowledge_base_status: str = Field(..., description="'queued', 'not_ingested', or 'failed'")
+    reason: Optional[str] = Field(default=None, description="Explanation if rejected.")
+

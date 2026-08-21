@@ -217,3 +217,86 @@ Health check endpoint to verify backend service availability and vector database
   "active_agents": ["triage", "log_analysis", "duplicate_detection", "root_cause", "remediation"]
 }
 ```
+
+---
+
+## 4. `GET /analytics`
+
+Retrieves aggregated defect pattern analytics and processing metrics from the SQLite persistence layer (`analytics.db`). Used to populate the Analytics dashboard.
+
+### Response (`200 OK`)
+
+```json
+{
+  "total_submissions": 45,
+  "unique_defects": 30,
+  "potential_duplicates": 5,
+  "confirmed_duplicates": 10,
+  "severity_distribution": {
+    "S1 - Blocker": 2,
+    "S2 - Critical": 8,
+    "S3 - Major": 20,
+    "S4 - Minor": 10,
+    "S5 - Trivial": 5
+  },
+  "priority_distribution": {
+    "P1 - Highest": 5,
+    "P2 - High": 15,
+    "P3 - Medium": 15,
+    "P4 - Low": 8,
+    "P5 - Lowest": 2
+  },
+  "top_components": {
+    "Authentication": 12,
+    "Database": 8,
+    "UI": 5
+  },
+  "avg_execution_times_ms": {
+    "retrieval": 15.2,
+    "triage": 1.5,
+    "log_analysis": 0.8,
+    "duplicate_detection": 0.5,
+    "root_cause": 2100.5,
+    "remediation": 2500.2
+  }
+}
+```
+
+---
+
+## 5. `POST /knowledge-base/resolve`
+
+Explicitly confirms the resolution of a previously submitted bug and queues it for ingestion into the ChromaDB historical knowledge base. **This is an explicit human/developer confirmation step and is NOT inferred by the AI.** 
+
+### Request
+
+- **Content-Type**: `application/json`
+
+| Parameter | Type | Required | Description |
+| :--- | :--- | :--- | :--- |
+| `submission_id` | `string` | **Yes** | The unique ID returned from the initial `/submit-bug` analysis. |
+| `resolved` | `boolean` | **Yes** | Must be `true`. Indicates developer confirmation that the bug is resolved. |
+| `resolution_text` | `string` | **Yes** | The actual, final fix or strategy implemented by the developer. |
+
+### Response: Accepted & Queued (`202 Accepted`)
+
+If the bug passes all Quality Gate conditions (e.g., it is a Unique Defect, high confidence root cause, not already in the DB), it is queued for background ingestion using a deterministic ID (`KB-{submission_id}`).
+
+```json
+{
+  "status": "accepted",
+  "message": "Resolution confirmed. Ingestion task queued.",
+  "knowledge_base_status": "queued",
+  "submission_id": "dc20527d7dbf4c5bb5007b826a9bcae2"
+}
+```
+
+### Response: Quality Gate Rejection (`400 Bad Request`)
+
+If the submission fails the Quality Gate (e.g. it was a Confirmed Duplicate, or lacked a confirmed `resolved=true` state):
+
+```json
+{
+  "detail": "Quality Gate Failed: Only 'Unique Defect' or 'Potential Duplicate' bugs can be ingested. This bug was a 'Confirmed Duplicate'."
+}
+```

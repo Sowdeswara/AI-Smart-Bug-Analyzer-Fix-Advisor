@@ -17,7 +17,7 @@ from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from api import bug_submission, document_extraction, health
+from api import bug_submission, document_extraction, health, analytics, knowledge_base
 from config import settings
 from utils.logger import get_logger
 from services.retrieval_service import initialize_embedder
@@ -47,6 +47,8 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(bug_submission.router)
 app.include_router(document_extraction.router)
+app.include_router(analytics.router)
+app.include_router(knowledge_base.router)
 
 
 @app.exception_handler(HTTPException)

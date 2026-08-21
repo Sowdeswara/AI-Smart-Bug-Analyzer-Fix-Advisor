@@ -118,109 +118,155 @@ function BugSubmission() {
   };
 
   return (
-    <div className="page-container">
-      <h2 className="page-title">Submit a Bug Report</h2>
-      <p className="page-description">
-        Fill in the details below. Fields marked with <span style={{ color: "#dc2626" }}>*</span> are required.
-      </p>
+    <div className="page-container-wide" style={{ display: "grid", gridTemplateColumns: "1fr 340px", gap: "32px", alignItems: "start" }}>
+      <div className="card" style={{ padding: "32px" }}>
+        <h2 className="page-title" style={{ marginBottom: "8px", fontSize: "1.5rem" }}>New Bug Analysis</h2>
+        <p className="page-description" style={{ marginBottom: "32px", fontSize: "0.95rem" }}>
+          Provide details about the defect. Our multi-agent pipeline will analyze the stack trace, detect duplicates, and suggest remediations.
+        </p>
 
-      {submitError && <div className="alert alert-error">{submitError}</div>}
+        {submitError && <div className="alert alert-error">{submitError}</div>}
 
-      <form onSubmit={handleSubmit} noValidate>
-        {/* Bug Title */}
-        <div className="form-group">
-          <label className="form-label" htmlFor="title">
-            Bug Title<span className="required-marker">*</span>
-          </label>
-          <input
-            id="title"
-            type="text"
-            className="form-input"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Application crashes when clicking Save"
-            disabled={isSubmitting}
-          />
-          {fieldErrors.title && <div className="form-error-text">{fieldErrors.title}</div>}
-        </div>
-
-        {/* Bug Description */}
-        <div className="form-group">
-          <label className="form-label" htmlFor="description">
-            Bug Description<span className="required-marker">*</span>
-          </label>
-          <textarea
-            id="description"
-            className="form-textarea"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Describe what happened, what you expected, and steps to reproduce."
-            disabled={isSubmitting}
-          />
-          {fieldErrors.description && (
-            <div className="form-error-text">{fieldErrors.description}</div>
-          )}
-        </div>
-
-        {/* Stack Trace */}
-        <div className="form-group">
-          <label className="form-label" htmlFor="stackTrace">
-            Stack Trace <span style={{ fontWeight: 400, color: "#6b7280" }}>(optional)</span>
-          </label>
-          <textarea
-            id="stackTrace"
-            className="form-textarea"
-            value={stackTrace}
-            onChange={(e) => setStackTrace(e.target.value)}
-            placeholder="Paste the stack trace here, if available."
-            disabled={isSubmitting}
-          />
-        </div>
-
-        {/* Supporting Documents */}
-        <div className="form-group">
-          <label className="form-label" htmlFor="files">
-            Supporting Documents <span style={{ fontWeight: 400, color: "#6b7280" }}>(optional)</span>
-          </label>
-          <div className="file-input-wrapper">
+        <form onSubmit={handleSubmit} noValidate>
+          {/* Bug Title */}
+          <div className="form-group">
+            <label className="form-label" htmlFor="title">
+              Bug Title<span className="required-marker">*</span>
+            </label>
             <input
-              id="files"
-              type="file"
-              multiple
-              accept=".pdf,.docx,.txt,.log"
-              onChange={handleFileChange}
-              disabled={isSubmitting || files.length >= MAX_FILES}
+              id="title"
+              type="text"
+              className="form-input"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. Application crashes on user profile load"
+              disabled={isSubmitting}
             />
-            <div className="form-hint-text">
-              Supported types: PDF, DOCX, TXT, LOG. Maximum {MAX_FILES} files.
-            </div>
+            {fieldErrors.title && <div className="form-error-text">{fieldErrors.title}</div>}
+          </div>
 
-            {files.length > 0 && (
-              <ul className="file-list">
-                {files.map((file, index) => (
-                  <li className="file-list-item" key={`${file.name}-${index}`}>
-                    <span>{file.name}</span>
-                    <button
-                      type="button"
-                      className="file-remove-btn"
-                      onClick={() => handleRemoveFile(index)}
-                      disabled={isSubmitting}
-                      aria-label={`Remove ${file.name}`}
-                    >
-                      ✕
-                    </button>
-                  </li>
-                ))}
-              </ul>
+          {/* Bug Description */}
+          <div className="form-group">
+            <label className="form-label" htmlFor="description">
+              Bug Description<span className="required-marker">*</span>
+            </label>
+            <textarea
+              id="description"
+              className="form-textarea"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Describe the steps to reproduce, expected behavior, and actual behavior."
+              disabled={isSubmitting}
+            />
+            {fieldErrors.description && (
+              <div className="form-error-text">{fieldErrors.description}</div>
             )}
           </div>
-          {fieldErrors.files && <div className="form-error-text">{fieldErrors.files}</div>}
-        </div>
 
-        <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-          {isSubmitting ? "Processing..." : "Submit Bug Report"}
-        </button>
-      </form>
+          {/* Stack Trace */}
+          <div className="form-group">
+            <label className="form-label" htmlFor="stackTrace">
+              Stack Trace / Logs <span style={{ fontWeight: 400, color: "#64748b" }}>(optional)</span>
+            </label>
+            <textarea
+              id="stackTrace"
+              className="form-textarea"
+              style={{ fontFamily: "monospace", fontSize: "0.85rem" }}
+              value={stackTrace}
+              onChange={(e) => setStackTrace(e.target.value)}
+              placeholder="Paste raw stack trace or server logs here."
+              disabled={isSubmitting}
+            />
+          </div>
+
+          {/* Supporting Documents */}
+          <div className="form-group">
+            <label className="form-label" htmlFor="files">
+              Supporting Documents <span style={{ fontWeight: 400, color: "#64748b" }}>(optional)</span>
+            </label>
+            <div className="file-input-wrapper">
+              <input
+                id="files"
+                type="file"
+                multiple
+                accept=".pdf,.docx,.txt,.log"
+                onChange={handleFileChange}
+                disabled={isSubmitting || files.length >= MAX_FILES}
+                style={{ fontSize: "0.9rem" }}
+              />
+              <div className="form-hint-text">
+                Accepted: PDF, DOCX, TXT, LOG. Max {MAX_FILES} files.
+              </div>
+
+              {files.length > 0 && (
+                <ul className="file-list">
+                  {files.map((file, index) => (
+                    <li className="file-list-item" key={`${file.name}-${index}`}>
+                      <span style={{ fontFamily: "monospace", fontSize: "0.85rem" }}>{file.name}</span>
+                      <button
+                        type="button"
+                        className="file-remove-btn"
+                        onClick={() => handleRemoveFile(index)}
+                        disabled={isSubmitting}
+                        aria-label={`Remove ${file.name}`}
+                      >
+                        ✕
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {fieldErrors.files && <div className="form-error-text">{fieldErrors.files}</div>}
+          </div>
+
+          <div style={{ marginTop: "32px", borderTop: "1px solid #e2e8f0", paddingTop: "24px" }}>
+            <button type="submit" className="btn btn-primary" disabled={isSubmitting} style={{ width: "100%", padding: "12px", fontSize: "1rem" }}>
+              {isSubmitting ? (
+                <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
+                  <svg className="animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: "18px", height: "18px", animation: "spin 1s linear infinite" }}>
+                    <circle cx="12" cy="12" r="10" strokeOpacity="0.25"></circle>
+                    <path d="M12 2a10 10 0 0 1 10 10" strokeOpacity="1"></path>
+                  </svg>
+                  Running Agents...
+                </span>
+              ) : "Analyze Bug"}
+            </button>
+            <p style={{ textAlign: "center", fontSize: "0.8rem", color: "#64748b", marginTop: "12px", marginBottom: 0 }}>
+              Analysis typically completes in 5-15 seconds.
+            </p>
+          </div>
+        </form>
+      </div>
+
+      <div className="card" style={{ padding: "24px", position: "sticky", top: "24px" }}>
+        <h3 className="card-title" style={{ fontSize: "1rem", marginBottom: "20px" }}>Analysis Pipeline</h3>
+        
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          {[
+            { id: 1, name: "Retrieval", desc: "Extract context from docs" },
+            { id: 2, name: "Triage", desc: "Assess severity & category" },
+            { id: 3, name: "Log Analysis", desc: "Parse exceptions & stack traces" },
+            { id: 4, name: "Duplicate Detection", desc: "Vector search for similar bugs" },
+            { id: 5, name: "Root Cause", desc: "Isolate failure origin" },
+            { id: 6, name: "Remediation", desc: "Generate code fix" },
+            { id: 7, name: "Storage", desc: "Persist telemetry to SQLite" }
+          ].map((step, idx, arr) => (
+            <div key={step.id} style={{ display: "flex", gap: "12px", position: "relative" }}>
+              {idx !== arr.length - 1 && (
+                <div style={{ position: "absolute", left: "11px", top: "24px", bottom: "-16px", width: "2px", backgroundColor: "#e2e8f0" }}></div>
+              )}
+              <div style={{ width: "24px", height: "24px", borderRadius: "50%", backgroundColor: "#f1f5f9", border: "2px solid #cbd5e1", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700, color: "#64748b", flexShrink: 0, zIndex: 1 }}>
+                {step.id}
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", marginTop: "2px" }}>
+                <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "#1e293b" }}>{step.name}</span>
+                <span style={{ fontSize: "0.75rem", color: "#64748b" }}>{step.desc}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,34 +1,58 @@
 # Testing & Validation Guide
 
-This document details the testing and verification procedures for the **AI Smart Bug Analyzer** (Milestone 3).
+This document details the testing and verification procedures for the **AI Smart Bug Analyzer** (Milestone 4).
 
 ---
 
 ## 1. Automated Test Suites
 
-The backend includes comprehensive test suites covering unit logic, agent explainability, multi-input document ingestion, orchestration, LLM/deterministic fallback boundaries, duplicate detection thresholds, and end-to-end API integration.
+The backend includes a comprehensive, 73-test suite covering unit logic, multi-input document ingestion, pipeline orchestration, integration scenarios, and End-to-End (E2E) flows. All tests are designed to run deterministically and cost-free by utilizing mocked LLM endpoints and isolated temporary databases.
 
-To run all automated tests from the `backend/` directory:
+### A. Current Test Results
+- **Backend Unit & Integration Tests**: 73/73 Passing
+- **Backend E2E / Pipeline Tests**: 18/18 Passing
+- **Frontend Production Build**: Successful
+
+### B. Running the Tests
+
+To run the full backend suite (Unit + Integration + E2E):
 
 ```bash
 cd backend
-
-# Run the complete test suite
 python -m pytest tests -v
 ```
 
-### Key Areas Tested:
-1. **Agent Orchestrator**: Pipeline flow, single RAG retrieval, and execution sequence.
-2. **Triage Agent**: Severity `S1-S5`, Priority `P1-P5`, heuristics, and explainability.
-3. **Log Analysis Agent**: Stack trace parsing (Java SQL, Python, C++), failure isolation, and code paths.
-4. **Duplicate Detection Agent**: Multi-factor scoring, bug_id deduplication, and classification thresholds (Unique vs Potential vs Confirmed).
-5. **Root Cause & Remediation Agents**: LLM reasoning modes, context immutability, and deterministic fallback execution when LLMs are unavailable or fail.
-6. **Multi-Input Flow**: Testing PDF, DOCX, TXT, LOG, pasted text, and merged document flow.
-7. **API Integration**: End-to-end `/submit-bug` validation.
+To run exclusively the E2E and integration-pipeline suite:
+
+```bash
+python -m pytest tests/e2e -v
+```
+
+To test the frontend production build:
+
+```bash
+cd frontend
+npm run build
+```
 
 ---
 
-## 2. Running the Application Locally
+## 2. Test Architecture & Isolation
+
+The automated tests are structured into two distinct categories:
+
+### Unit & Integration Tests (`tests/`)
+These test individual deterministic components (like the Document Processors, Triage Agent, Log Analysis Agent) and isolated mock interactions with the LLM configurations.
+
+### E2E / Integration-Style Tests (`tests/e2e/`)
+These test the full system workflows. **Note**: These are not fully external black-box UI tests; they are API-level pipeline tests that utilize mocked external dependencies to guarantee reproducible CI/CD execution without API costs or data pollution.
+
+- **Mocked Dependencies**: External calls to Gemini/xAI/OpenAI are mocked. Fallback logic is tested explicitly.
+- **Isolated Databases**: Tests interacting with SQLite (`analytics.db`) and ChromaDB (Knowledge Base Growth) dynamically generate temporary directories using `tempfile`. These are destroyed during teardown to prevent polluting the local or production `DATA_DIR` and `CHROMA_DIR`.
+
+---
+
+## 3. Running the Application Locally
 
 ### A. Start the Backend API
 Ensure your `.env` contains your LLM configuration (e.g., `LLM_PROVIDER`, `GEMINI_API_KEY`). **Never commit your `.env` file.**
@@ -56,53 +80,31 @@ npm start
 ```
 The dashboard will open at `http://localhost:3000`.
 
-For production build testing:
-```bash
-cd frontend
-npm run build
-serve -s build
-```
-
 ---
 
-## 3. Manual E2E Testing Scenarios
+## 4. Manual Verification Scenarios
 
-Navigate to the frontend application (`http://localhost:3000/submit`) and verify the following expected execution behaviors.
+For manual verification, you can run the system locally and observe the following behaviors:
 
-### Expected Agent Execution Sequence
-The pipeline must strictly execute in this order:
-1. Bug Submission (Ingest)
-2. Retrieval
-3. Triage Agent
-4. Log Analysis Agent
-5. Duplicate Detection Agent
-6. Root Cause Agent
-7. Remediation Agent
-8. Storage
+### Scenario 1: Expected Execution Flow
+The pipeline must strictly execute in this order, visible in the UI Timeline:
+1. Retrieval
+2. Triage Agent
+3. Log Analysis Agent
+4. Duplicate Detection Agent
+5. Root Cause Agent
+6. Remediation Agent
+7. Storage (Analytics)
 
-### Scenario 1: LLM Mode Execution (Golden Path)
-- **Pre-requisite**: Ensure `LLM_PROVIDER=gemini` and a valid `GEMINI_API_KEY` are configured in `.env`.
-- **Action**: Submit a bug with a clear stack trace (e.g., `NullPointerException` or `CommunicationsException`).
-- **Expected Result**:
-  - Root Cause and Remediation Agents complete successfully.
-  - The UI Execution Timeline badges for Root Cause and Remediation display **LLM**.
-  - The frontend displays robust, generative hypotheses, remediation strategies, and structured verification plans.
+### Scenario 2: LLM Mode Execution (Golden Path)
+- **Action**: Submit a bug with a clear stack trace and a valid LLM configuration.
+- **Expected Result**: Root Cause and Remediation complete successfully and display the **LLM** execution badge.
 
-### Scenario 2: Deterministic Fallback Execution
-- **Pre-requisite**: Temporarily rename or remove `GEMINI_API_KEY` in `.env` (or set `LLM_PROVIDER=auto` with no keys). Restart the backend.
-- **Action**: Submit the same bug.
-- **Expected Result**:
-  - The pipeline does not crash.
-  - Root Cause and Remediation Agents complete successfully.
-  - The UI Execution Timeline badges for Root Cause and Remediation display **Deterministic**.
-  - The output relies on rule-based category mapping and displays a warning: "Remediation generated by deterministic fallback engine."
+### Scenario 3: Deterministic Fallback Execution
+- **Action**: Submit a bug with an invalid or empty LLM API key.
+- **Expected Result**: The pipeline does not crash. Root Cause and Remediation display the **Deterministic** execution badge, outputting rule-based mappings.
 
-### Scenario 3: Duplicate Detection Classification
-- **Action**: Submit a generic bug report similar to data already present in ChromaDB (e.g., a standard NPE in an Authentication component).
-- **Expected Result**:
-  - Duplicate Detection remains **Deterministic** (no LLM badge).
-  - The classification strictly follows the thresholds:
-    - **Confirmed Duplicate** if Vector Similarity >= 88% OR (Composite Score >= 80% with a supporting factor).
-    - **Potential Duplicate** if Composite Score >= 60%.
-    - **Unique Defect** otherwise.
-  - Duplicate candidates in the UI Modal are successfully deduplicated by `bug_id`.
+### Scenario 4: Knowledge Base Growth & Analytics
+- **Action**: View `http://localhost:8000/analytics` to see historical data.
+- **Action**: Submit a `POST /knowledge-base/resolve` with a valid `submission_id` and `resolved=true`.
+- **Expected Result**: The request is Accepted (202), and the backend logs will indicate an idempotent ChromaDB ingestion (`KB-{submission_id}`).

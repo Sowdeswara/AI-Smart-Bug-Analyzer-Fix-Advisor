@@ -29,33 +29,189 @@ a:hover {
 .app-shell {
   min-height: 100vh;
   display: flex;
+  flex-direction: row;
+}
+
+.app-sidebar {
+  width: 260px;
+  background-color: #f8fafc;
+  border-right: 1px solid #e2e8f0;
+  display: flex;
   flex-direction: column;
+  flex-shrink: 0;
+  z-index: 10;
 }
 
-.app-header {
-  background-color: #1e293b;
-  padding: 20px 32px;
+.sidebar-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 20px;
+  border-bottom: 1px solid #e2e8f0;
 }
 
-.app-header-title {
-  color: #ffffff;
-  margin: 0;
-  font-size: 1.4rem;
+.logo-icon {
+  width: 32px;
+  height: 32px;
+  background-color: #2563eb;
+  color: white;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-family: "Consolas", monospace;
+  font-size: 14px;
 }
+
+.logo-text {
+  font-weight: 700;
+  color: #0f172a;
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 12px;
+  gap: 4px;
+  flex: 1;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  color: #475569;
+  font-weight: 600;
+  font-size: 14px;
+  transition: all 0.15s ease;
+}
+
+.sidebar-link:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
+  text-decoration: none;
+}
+
+.sidebar-link.active {
+  background-color: #eff6ff;
+  color: #2563eb;
+}
+
+.sidebar-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.sidebar-footer {
+  padding: 16px 20px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.version-tag {
+  font-size: 12px;
+  color: #64748b;
+  font-family: "Consolas", monospace;
+}
+
+.app-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background-color: #ffffff;
+}
+
+.app-top-nav {
+  height: 60px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  background-color: #ffffff;
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.breadcrumb-separator {
+  color: #cbd5e1;
+}
+
+.breadcrumb-current {
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.system-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.status-dot.green { background-color: #10b981; }
 
 .app-content {
   flex: 1;
-  padding: 32px 16px;
+  padding: 32px;
+  overflow-y: auto;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  background-color: #f8fafc;
 }
 
-.app-footer {
-  background-color: #e2e8f0;
-  text-align: center;
-  padding: 14px;
-  font-size: 0.85rem;
-  color: #475569;
+@media (max-width: 768px) {
+  .app-shell {
+    flex-direction: column;
+  }
+  .app-sidebar {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid #e2e8f0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0;
+  }
+  .sidebar-logo {
+    border-bottom: none;
+    padding: 12px 16px;
+  }
+  .sidebar-nav {
+    flex-direction: row;
+    padding: 0 16px;
+    align-items: center;
+  }
+  .sidebar-link {
+    padding: 8px;
+  }
+  .sidebar-link span {
+    display: none; /* hide text, show icon only on mobile */
+  }
+  .sidebar-footer {
+    display: none;
+  }
 }
 
 /* ==========================================================================
@@ -333,15 +489,35 @@ a:hover {
   line-height: 1.4;
 }
 
-.submission-id-pill {
-  font-size: 0.8rem;
-  color: #475569;
+.bug-id-badge {
+  display: inline-flex;
+  align-items: center;
   background-color: #f1f5f9;
   border: 1px solid #e2e8f0;
-  padding: 4px 10px;
   border-radius: 6px;
-  font-family: "Consolas", "Courier New", monospace;
-  font-weight: 600;
+  padding: 6px 12px;
+  max-width: 100%;
+}
+
+.bug-id-badge-label {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-weight: 700;
+  font-size: 0.75rem;
+  color: #64748b;
+  text-transform: uppercase;
+  margin-right: 8px;
+  letter-spacing: 0.5px;
+}
+
+.bug-id-text {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 250px;
 }
 
 /* ==========================================================================
@@ -1503,4 +1679,266 @@ a:hover {
   background-color: #ede9fe;
   color: #6d28d9;
   border: 1px solid #ddd6fe;
+}
+
+/* ==========================================================================
+   Round 2 Advanced UI Charts & Interactivity
+   ========================================================================== */
+
+/* Severity Colors semantic mapping */
+:root {
+  --color-severity-critical: #b91c1c;
+  --color-severity-major: #c2410c;
+  --color-severity-minor: #a16207;
+  --color-severity-low: #15803d;
+  --color-severity-unknown: #475569;
+}
+
+/* Severity Stacked Bar */
+.stacked-bar-container {
+  display: flex;
+  height: 12px;
+  width: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+  background-color: #f1f5f9;
+}
+
+.stacked-bar-segment {
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+/* Split Bar / Donut (Horizontal rendering) */
+.split-bar-container {
+  display: flex;
+  height: 16px;
+  width: 100%;
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: #f1f5f9;
+}
+
+.split-bar-segment {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 0.7rem;
+  font-weight: 700;
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+/* Agent Card Expandable Chevrons */
+.agent-expand-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background-color: #f1f5f9;
+  color: #475569;
+  transition: all 0.2s ease;
+}
+
+.agent-explain-card:hover .agent-expand-icon {
+  background-color: #e2e8f0;
+  color: #0f172a;
+}
+
+/* Visual similarity meter */
+.similarity-meter-container {
+  width: 60px;
+  height: 6px;
+  background-color: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 8px;
+}
+
+.similarity-meter-fill {
+  height: 100%;
+  background-color: #2563eb;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+/* ==========================================================================
+   Round 3 Sticky Contextual Navigation
+   ========================================================================== */
+
+.contextual-nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background-color: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0 24px;
+  display: flex;
+  gap: 24px;
+  margin: 0 -32px 32px -32px;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.contextual-nav-item {
+  padding: 16px 4px;
+  color: #64748b;
+  font-weight: 600;
+  font-size: 0.9rem;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.contextual-nav-item:hover {
+  color: #0f172a;
+}
+
+.contextual-nav-item.active {
+  color: #2563eb;
+  border-bottom-color: #2563eb;
+}
+
+.scroll-section {
+  scroll-margin-top: 80px; /* Offset for sticky nav */
+}
+
+/* Chart Styles */
+.chart-tooltip {
+  position: fixed;
+  background: rgba(15, 23, 42, 0.95);
+  color: #f8fafc;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  pointer-events: none;
+  z-index: 9999;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+  transform: translate(-50%, -100%);
+}
+
+.donut-segment {
+  transition: stroke-width 0.2s, opacity 0.2s;
+  cursor: pointer;
+}
+
+.donut-segment:hover {
+  stroke-width: 0.6;
+  opacity: 0.8;
+}
+
+.svg-bar-group {
+  cursor: pointer;
+}
+
+.svg-bar-rect {
+  transition: opacity 0.2s;
+}
+
+.svg-bar-group:hover .svg-bar-rect {
+  opacity: 0.8;
+}
+
+/* --- SVG Chart Styles --- */
+.chart-card {
+  position: relative;
+  overflow: visible;
+}
+
+.chart-tooltip {
+  position: fixed;
+  background: rgba(15, 23, 42, 0.95);
+  color: #f8fafc;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  pointer-events: none;
+  z-index: 9999;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+  transform: translate(-50%, -100%);
+}
+
+.chart-interactive-element {
+  transition: opacity 0.2s, stroke-width 0.2s;
+  cursor: pointer;
+}
+
+.chart-interactive-element:hover {
+  opacity: 0.8;
+}
+
+path.chart-interactive-element:hover {
+  stroke-width: 0.6;
+}
+
+.chart-layout-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  position: relative;
+}
+
+.donut-svg-wrapper {
+  position: relative;
+  width: 160px;
+  height: 160px;
+  flex-shrink: 0;
+}
+
+.donut-center-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.chart-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 120px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: #475569;
+  cursor: pointer;
+}
+
+.legend-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.legend-label {
+  font-weight: 600;
+  color: #1e293b;
+  min-width: 80px;
+}
+
+.legend-value {
+  color: #64748b;
+}
+
+@media (max-width: 600px) {
+  .chart-layout-row {
+    flex-direction: column;
+    gap: 16px;
+  }
 }

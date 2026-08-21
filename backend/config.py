@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     CHROMA_DIR: Path = Path(__file__).resolve().parent / "chroma_db"
     CHROMA_COLLECTION_NAME: str = "historical_bugs"
     EMBEDDING_MODEL: str = "all-MiniLM-L6-v2"
+    EMBEDDING_BATCH_SIZE: int = 100
     # --- LLM settings (Milestone 3) ---
     LLM_PROVIDER: str = "auto"
     GEMINI_API_KEY: Optional[str] = None

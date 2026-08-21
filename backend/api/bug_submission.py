@@ -162,6 +162,20 @@ async def submit_bug(
     t2 = time.perf_counter()
     logger.info("Agent orchestrator took %.3f seconds.", t2 - t1)
 
+    # Save to storage (Milestone 4 Analytics)
+    t_storage_start = time.perf_counter()
+    save_analysis_result(context)
+    t_storage_elapsed = time.perf_counter() - t_storage_start
+    
+    # We update the context metadata manually to include storage timing
+    from models.agent_outputs import AgentTiming
+    if context.metadata and context.metadata.agent_timings:
+        context.metadata.agent_timings.append(AgentTiming(
+            agent_name="storage",
+            elapsed_seconds=round(t_storage_elapsed, 6),
+            execution_time_ms=round(t_storage_elapsed * 1000, 2)
+        ))
+
     # Map back to old Analysis schema to preserve frontend compatibility
     root_cause_str = "Insufficient data to determine root cause."
     if context.root_cause and context.root_cause.root_cause_hypothesis:
@@ -243,22 +257,6 @@ async def submit_bug(
             final_output=context.log_analysis.model_dump()
         ))
 
-    if context.root_cause:
-        rc_timing = next((a for a in context.agent_timings if a.agent_name == "root_cause"), None)
-        rc_ms = rc_timing.execution_time_ms if rc_timing else 0.0
-        rc_disp = rc_timing.execution_time_display if (rc_timing and rc_timing.execution_time_display) else format_ms(rc_ms)
-        agent_executions.append(AgentExecution(
-            name="Root Cause Agent",
-            status=context.root_cause.status,
-            execution_time_ms=rc_ms,
-            execution_time_display=rc_disp,
-            inputs="Submission Data, Triage Output, Log Analysis Output, Historical Defect Knowledge",
-            decision_process=context.root_cause.decision_process,
-            evidence_used=context.root_cause.evidence_used,
-            warnings=context.root_cause.warnings,
-            final_output=context.root_cause.model_dump()
-        ))
-
     if context.duplicate_detection:
         dup_timing = next((a for a in context.agent_timings if a.agent_name == "duplicate_detection"), None)
         dup_ms = dup_timing.execution_time_ms if dup_timing else 0.0
@@ -273,6 +271,22 @@ async def submit_bug(
             evidence_used=context.duplicate_detection.evidence_used,
             warnings=context.duplicate_detection.warnings,
             final_output=context.duplicate_detection.model_dump()
+        ))
+
+    if context.root_cause:
+        rc_timing = next((a for a in context.agent_timings if a.agent_name == "root_cause"), None)
+        rc_ms = rc_timing.execution_time_ms if rc_timing else 0.0
+        rc_disp = rc_timing.execution_time_display if (rc_timing and rc_timing.execution_time_display) else format_ms(rc_ms)
+        agent_executions.append(AgentExecution(
+            name="Root Cause Agent",
+            status=context.root_cause.status,
+            execution_time_ms=rc_ms,
+            execution_time_display=rc_disp,
+            inputs="Submission Data, Triage Output, Log Analysis Output, Historical Defect Knowledge",
+            decision_process=context.root_cause.decision_process,
+            evidence_used=context.root_cause.evidence_used,
+            warnings=context.root_cause.warnings,
+            final_output=context.root_cause.model_dump()
         ))
 
     if context.remediation:

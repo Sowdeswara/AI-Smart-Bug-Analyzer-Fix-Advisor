@@ -48,10 +48,17 @@ graph TD
 
     subgraph Storage & Persistence
         Context --> Storage[Storage Service]
+        Storage --> SQLite[(SQLite analytics.db)]
         Storage --> ResponseGen[Response Generator]
     end
 
     ResponseGen --> FastAPI
+
+    subgraph Knowledge Base Growth (Out-of-Band)
+        Developer([Developer]) --> ResolveAPI[POST /knowledge-base/resolve]
+        ResolveAPI --> QualityGate[Knowledge Service Quality Gate]
+        QualityGate --> ChromaDB
+    end
 ```
 
 ---
@@ -116,6 +123,14 @@ graph TD
 - **Interactive Modals**: Clickable "View Decision Process →" for agent execution trails and "View Details & Matching Factors →" for historical bug candidates.
 - **Execution Timeline**: High-resolution execution benchmarks tracking all stages, equipped with execution mode badges (LLM vs Deterministic).
 
+### F. Storage & Analytics Persistence
+- **Storage Service**: Upon completion of the agent pipeline, the `StorageService` persists the final analytical outputs and processing metrics into a local SQLite database (`analytics.db`). This enables long-term defect pattern tracking via the `GET /analytics` dashboard.
+
+### G. Knowledge Base Growth Mechanism (Out-of-Band)
+- **Explicit Human Confirmation**: Knowledge Base Growth is strictly an out-of-band workflow and does NOT modify the normal `/submit-bug` pipeline. Speculative LLM remediation or root-cause text is NOT treated as a confirmed resolution. A bug is only eligible for ingestion when a developer explicitly confirms its resolution via `POST /knowledge-base/resolve`.
+- **Quality Gates**: The `KnowledgeService` strictly enforces that only high-confidence, unique, and human-confirmed resolutions are allowed into the historical collection.
+- **Idempotent Upsert**: Background ChromaDB ingestion leverages deterministic `KB-{submission_id}` identifiers. This guarantees idempotent upserts, preventing duplicate historical records for the same bug.
+
 ---
 
 ## 3. Execution Pipeline Data Flow
@@ -123,19 +138,19 @@ graph TD
 ```
 1. Bug Submission
        ↓
-2. Retrieval (RAG via ChromaDB)
+2. Retrieval (RAG via ChromaDB - Single query)
        ↓
 3. Triage Agent (Deterministic)
        ↓
 4. Log Analysis Agent (Deterministic)
        ↓
-5. Duplicate Detection Agent (Deterministic)
+5. Duplicate Detection Agent (Deterministic - NO LLM)
        ↓
 6. Root Cause Agent (LLM + Deterministic Fallback)
        ↓
 7. Remediation Agent (LLM + Deterministic Fallback)
        ↓
-8. Storage
+8. Storage (Persists to SQLite analytics.db)
        ↓
 9. Structured Findings Dashboard
 ```
