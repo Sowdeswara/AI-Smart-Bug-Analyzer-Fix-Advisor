@@ -2,7 +2,7 @@
 main.py
 
 FastAPI application entry point for the AI Smart Bug Analyzer & Fix Advisor
-backend (foundation phase).
+backend with Multi-Agent Analysis Framework and RAG Retrieval.
 
 Run locally with:
     uvicorn main:app --reload --port 8000
@@ -11,19 +11,17 @@ Registers:
     - GET  /health
     - POST /submit-bug
     - POST /extract-document
-
-No AI agents, RAG, or vector database logic exists in this phase - this
-app only handles bug submission intake, document text extraction, and
-text preprocessing.
 """
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from api import bug_submission, document_extraction, health
+from api import bug_submission, document_extraction, health, analytics, knowledge_base
 from config import settings
 from utils.logger import get_logger
+from services.retrieval_service import initialize_embedder
+from api.bug_submission import orchestrator
 
 logger = get_logger(__name__)
 
@@ -31,9 +29,8 @@ app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
     description=(
-        "Foundation phase API: bug submission intake, document text "
-        "extraction, and text preprocessing. AI analysis, agents, and "
-        "vector search will be added in later milestones."
+        "AI Smart Bug Analyzer REST API: Multi-Agent Analysis Framework, "
+        "document parsing, ChromaDB semantic search, triage, and log analysis."
     ),
 )
 
@@ -50,6 +47,8 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(bug_submission.router)
 app.include_router(document_extraction.router)
+app.include_router(analytics.router)
+app.include_router(knowledge_base.router)
 
 
 @app.exception_handler(HTTPException)
@@ -88,3 +87,5 @@ async def on_startup() -> None:
         settings.ENVIRONMENT,
         settings.UPLOAD_DIR,
     )
+    initialize_embedder()
+    orchestrator.initialize()

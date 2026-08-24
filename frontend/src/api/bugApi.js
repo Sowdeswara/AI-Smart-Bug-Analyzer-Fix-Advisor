@@ -110,3 +110,40 @@ function normalizeApiError(error) {
 
   return { status: "error", detail: error.message || "An unexpected error occurred." };
 }
+
+/**
+ * Confirm the resolution of a bug to append it to the ChromaDB Knowledge Base.
+ *
+ * @param {string} submissionId - The ID of the bug submission.
+ * @param {string} resolutionText - The explicit developer-provided resolution.
+ * @returns {Promise<Object>} API response
+ */
+export async function confirmResolution(submissionId, resolutionText) {
+  try {
+    const payload = {
+      submission_id: submissionId,
+      resolved: true,
+      resolution_text: resolutionText
+    };
+    const response = await apiClient.post("/knowledge-base/resolve", payload, {
+      headers: { "Content-Type": "application/json" },
+    });
+    return response.data;
+  } catch (error) {
+    throw normalizeApiError(error);
+  }
+}
+
+/**
+ * Fetch analytics data.
+ * @returns {Promise<Object>} API response
+ */
+export async function getAnalytics() {
+  try {
+    const response = await apiClient.get("/analytics");
+    return response.data;
+  } catch (error) {
+    throw normalizeApiError(error);
+  }
+}
+
